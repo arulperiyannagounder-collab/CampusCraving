@@ -2,6 +2,10 @@ import { StudentRecord } from '../types/campus';
 import { isSupabaseConfigured, supabase } from './supabaseClient';
 import { normalizeStudentId } from './orderEngine';
 
+const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5000')
+  .replace(/\/+$/, '')
+  .replace(/\/api$/, '');
+
 export const AUTH_ERRORS = {
   DUPLICATE: 'Email or Student ID already exists',
   NOT_FOUND: 'Student not found — please sign up first',
@@ -74,7 +78,7 @@ export async function lookupStudentByIdBackend(
 ): Promise<{ found: boolean; student?: BackendUserRow; networkError?: boolean }> {
   try {
     const cleanId = encodeURIComponent(normalizeStudentId(studentId));
-    const res = await fetch(`/api/users/${cleanId}`);
+    const res = await fetch(`${API_BASE}/api/users/${cleanId}`);
     if (res.status === 404) {
       return { found: false };
     }
@@ -97,7 +101,7 @@ export async function createStudentInBackend(payload: {
   role?: 'student' | 'delivery';
 }): Promise<{ ok: boolean; duplicate?: boolean; data?: BackendUserRow; error?: string }> {
   try {
-    const res = await fetch('/api/users', {
+    const res = await fetch(`${API_BASE}/api/users`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -169,7 +173,7 @@ export async function lookupStudentByEmailBackend(
 ): Promise<{ found: boolean; student?: BackendUserRow; networkError?: boolean }> {
   try {
     const cleanEmail = encodeURIComponent(email.trim().toLowerCase());
-    const res = await fetch(`/api/users/by-email/${cleanEmail}`);
+    const res = await fetch(`${API_BASE}/api/users/by-email/${cleanEmail}`);
     if (res.status === 404) {
       return { found: false };
     }

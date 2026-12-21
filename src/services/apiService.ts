@@ -1,5 +1,9 @@
 import { FoodCategory, MenuItem } from '../types/campus';
 
+const API_BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5000')
+  .replace(/\/+$/, '')
+  .replace(/\/api$/, '');
+
 export interface BackendFoodItem {
   id: string;
   name: string;
@@ -124,7 +128,7 @@ export function mapBackendFoodItem(row: BackendFoodItem): MenuItem {
 }
 
 export async function fetchFoodItemsFromApi(): Promise<MenuItem[]> {
-  const res = await fetch('/api/food-items');
+  const res = await fetch(`${API_BASE}/api/food-items`);
   if (!res.ok) throw new Error('Failed to fetch food items');
   const data = (await res.json()) as BackendFoodItem[];
   return data.map(mapBackendFoodItem);
@@ -142,7 +146,7 @@ export async function createFullOrderInApi(payload: {
     unit_price: number;
   }>;
 }): Promise<BackendOrderRow> {
-  const res = await fetch('/api/orders/full', {
+  const res = await fetch(`${API_BASE}/api/orders/full`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -155,13 +159,13 @@ export async function createFullOrderInApi(payload: {
 }
 
 export async function fetchUserOrdersFromApi(userId: string): Promise<BackendOrderRow[]> {
-  const res = await fetch(`/api/orders/user/${encodeURIComponent(userId)}`);
+  const res = await fetch(`${API_BASE}/api/orders/user/${encodeURIComponent(userId)}`);
   if (!res.ok) throw new Error('Failed to fetch orders');
   return (await res.json()) as BackendOrderRow[];
 }
 
 export async function fetchAllOrdersFromApi(): Promise<BackendOrderRow[]> {
-  const res = await fetch('/api/orders');
+  const res = await fetch(`${API_BASE}/api/orders`);
   if (!res.ok) throw new Error('Failed to fetch all orders');
   return (await res.json()) as BackendOrderRow[];
 }
@@ -170,7 +174,7 @@ export async function updateOrderStatusInApi(
   orderId: string,
   status: 'preparing' | 'out_for_delivery' | 'completed'
 ): Promise<BackendOrderRow> {
-  const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/status`, {
+  const res = await fetch(`${API_BASE}/api/orders/${encodeURIComponent(orderId)}/status`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ status }),
@@ -188,7 +192,7 @@ export async function createPaymentInApi(payload: {
   amount: number;
   status: 'completed';
 }) {
-  const res = await fetch('/api/payments', {
+  const res = await fetch(`${API_BASE}/api/payments`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
@@ -203,13 +207,13 @@ export async function createPaymentInApi(payload: {
 export async function fetchSubscriptionsFromApi(
   userId: string
 ): Promise<BackendSubscriptionRow[]> {
-  const res = await fetch(`/api/subscriptions/${encodeURIComponent(userId)}`);
+  const res = await fetch(`${API_BASE}/api/subscriptions/${encodeURIComponent(userId)}`);
   if (!res.ok) throw new Error('Failed to fetch subscriptions');
   return (await res.json()) as BackendSubscriptionRow[];
 }
 
 export async function addMemberToGroupOrderInApi(orderId: string, userId: string) {
-  const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/members`, {
+  const res = await fetch(`${API_BASE}/api/orders/${encodeURIComponent(orderId)}/members`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ user_id: userId }),
@@ -227,7 +231,7 @@ export async function updateOrderMemberApprovalInApi(
   approvalStatus: 'approved' | 'pending' | 'declined'
 ) {
   const res = await fetch(
-    `/api/orders/${encodeURIComponent(orderId)}/members/${encodeURIComponent(studentId)}/approval`,
+    `${API_BASE}/api/orders/${encodeURIComponent(orderId)}/members/${encodeURIComponent(studentId)}/approval`,
     {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -245,7 +249,7 @@ export async function createSubscriptionInApi(payload: {
   user_id: string;
   plan_type: 'daily' | 'weekly' | 'monthly';
 }): Promise<BackendSubscriptionRow> {
-  const res = await fetch('/api/subscriptions', {
+  const res = await fetch(`${API_BASE}/api/subscriptions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
