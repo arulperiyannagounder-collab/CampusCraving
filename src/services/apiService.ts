@@ -1,0 +1,258 @@
+import { FoodCategory, MenuItem } from '../types/campus';
+
+export interface BackendFoodItem {
+  id: string;
+  name: string;
+  description: string | null;
+  price: number;
+  image_url: string | null;
+  category: string | null;
+  is_available: boolean;
+  created_at?: string;
+}
+
+export interface BackendOrderRow {
+  id: string;
+  created_by: string;
+  is_group_order: boolean;
+  total_amount: number;
+  status?: string;
+  created_at: string;
+  order_members?: Array<{
+    id?: string;
+    user_id: string;
+    users?: { full_name: string; student_id: string } | null;
+  }>;
+  order_items?: Array<{
+    id?: string;
+    food_item_id: string;
+    user_id: string;
+    quantity: number;
+    unit_price: number;
+    food_items?: { name: string; price: number } | null;
+  }>;
+}
+
+export interface BackendSubscriptionRow {
+  id: string;
+  user_id: string;
+  plan_type: 'daily' | 'weekly' | 'monthly';
+  status?: string;
+  created_at: string;
+}
+
+function inferImageKey(name: string, category: string): string {
+  const n = name.toLowerCase();
+  if (n.includes('chicken') && n.includes('biryani')) return 'chicken-biryani';
+  if (n.includes('biryani')) return 'veg-biryani';
+  if (n.includes('masala dosa')) return 'masala-dosa';
+  if (n.includes('rava dosa')) return 'rava-dosa';
+  if (n.includes('dosa')) return 'plain-dosa';
+  if (n.includes('idli')) return 'idli';
+  if (n.includes('pongal')) return 'pongal';
+  if (n.includes('poori')) return 'poori-masala';
+  if (n.includes('upma')) return 'upma';
+  if (n.includes('vada')) return 'vada';
+  if (n.includes('puttu')) return 'puttu';
+  if (n.includes('chapati') && n.includes('paneer')) return 'paneer-chapati';
+  if (n.includes('chapati')) return 'chapati-kurma';
+  if (n.includes('parotta')) return 'parotta';
+  if (n.includes('meals')) return 'south-indian-meals';
+  if (n.includes('lemon rice')) return 'lemon-rice';
+  if (n.includes('curd rice')) return 'curd-rice';
+  if (n.includes('tomato rice')) return 'tomato-rice';
+  if (n.includes('sambar rice')) return 'sambar-rice';
+  if (n.includes('samosa')) return 'samosa';
+  if (n.includes('pakoda')) return 'pakoda';
+  if (n.includes('bajji')) return 'bajji';
+  if (n.includes('sandwich')) return 'sandwich';
+  if (n.includes('fries')) return 'fries';
+  if (n.includes('puff')) return 'puffs';
+  if (n.includes('cutlet')) return 'cutlet';
+  if (n.includes('cold coffee') || n.includes('filter coffee') || n.includes('coffee')) {
+    return 'filter-coffee';
+  }
+  if (n.includes('tea') || n.includes('chai')) return 'masala-tea';
+  if (n.includes('lime')) return 'lime-juice';
+  if (n.includes('badam')) return 'badam-milk';
+  if (n.includes('juice')) return 'fruit-juice';
+
+  const c = category.toLowerCase();
+  if (c === 'breakfast') return 'masala-dosa';
+  if (c === 'lunch') return 'south-indian-meals';
+  if (c === 'dinner') return 'parotta';
+  if (c === 'snacks') return 'samosa';
+  if (c === 'beverages') return 'filter-coffee';
+  return 'breakfast-banner';
+}
+
+function normalizeCategory(cat: string | null): FoodCategory {
+  const valid: FoodCategory[] = [
+    'Breakfast',
+    'Lunch',
+    'Dinner',
+    'Snacks',
+    'Beverages',
+    'Combos',
+    'Rice Bowls',
+  ];
+  const match = valid.find((v) => v.toLowerCase() === (cat || '').trim().toLowerCase());
+  return match || 'Breakfast';
+}
+
+export function mapBackendFoodItem(row: BackendFoodItem): MenuItem {
+  const category = normalizeCategory(row.category);
+  const lower = row.name.toLowerCase();
+  const isVeg = !lower.includes('chicken') && !lower.includes('mutton') && !lower.includes('egg');
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description || 'Freshly prepared campus kitchen dish',
+    price: Number(row.price),
+    category,
+    isVeg,
+    prepTimeMins: 12,
+    imageKey: inferImageKey(row.name, category),
+    rating: 4.8,
+    ratingCount: 180,
+    isAvailable: row.is_available !== false,
+    isPopular: true,
+    isRecommended: true,
+    isTodaySpecial: true,
+    servingInfo: 'Fresh Campus Serving',
+  };
+}
+
+export async function fetchFoodItemsFromApi(): Promise<MenuItem[]> {
+  const res = await fetch('/api/food-items');
+  if (!res.ok) throw new Error('Failed to fetch food items');
+  const data = (await res.json()) as BackendFoodItem[];
+  return data.map(mapBackendFoodItem);
+}
+
+export async function createFullOrderInApi(payload: {
+  created_by: string;
+  is_group_order: boolean;
+  member_ids: string[];
+  total_amount: number;
+  items: Array<{
+    food_item_id: string;
+    user_id: string;
+    quantity: number;
+    unit_price: number;
+  }>;
+}): Promise<BackendOrderRow> {
+  const res = await fetch('/api/orders/full', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error || 'Failed to create order');
+  }
+  return (await res.json()) as BackendOrderRow;
+}
+
+export async function fetchUserOrdersFromApi(userId: string): Promise<BackendOrderRow[]> {
+  const res = await fetch(`/api/orders/user/${encodeURIComponent(userId)}`);
+  if (!res.ok) throw new Error('Failed to fetch orders');
+  return (await res.json()) as BackendOrderRow[];
+}
+
+export async function fetchAllOrdersFromApi(): Promise<BackendOrderRow[]> {
+  const res = await fetch('/api/orders');
+  if (!res.ok) throw new Error('Failed to fetch all orders');
+  return (await res.json()) as BackendOrderRow[];
+}
+
+export async function updateOrderStatusInApi(
+  orderId: string,
+  status: 'preparing' | 'out_for_delivery' | 'completed'
+): Promise<BackendOrderRow> {
+  const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error || 'Failed to update order status');
+  }
+  return (await res.json()) as BackendOrderRow;
+}
+
+export async function createPaymentInApi(payload: {
+  order_id?: string;
+  user_id: string;
+  amount: number;
+  status: 'completed';
+}) {
+  const res = await fetch('/api/payments', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error || 'Failed to record payment');
+  }
+  return await res.json();
+}
+
+export async function fetchSubscriptionsFromApi(
+  userId: string
+): Promise<BackendSubscriptionRow[]> {
+  const res = await fetch(`/api/subscriptions/${encodeURIComponent(userId)}`);
+  if (!res.ok) throw new Error('Failed to fetch subscriptions');
+  return (await res.json()) as BackendSubscriptionRow[];
+}
+
+export async function addMemberToGroupOrderInApi(orderId: string, userId: string) {
+  const res = await fetch(`/api/orders/${encodeURIComponent(orderId)}/members`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ user_id: userId }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error || 'Failed to add member to group order');
+  }
+  return await res.json();
+}
+
+export async function updateOrderMemberApprovalInApi(
+  orderId: string,
+  studentId: string,
+  approvalStatus: 'approved' | 'pending' | 'declined'
+) {
+  const res = await fetch(
+    `/api/orders/${encodeURIComponent(orderId)}/members/${encodeURIComponent(studentId)}/approval`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ approval_status: approvalStatus }),
+    }
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error || 'Failed to update member approval');
+  }
+  return await res.json();
+}
+
+export async function createSubscriptionInApi(payload: {
+  user_id: string;
+  plan_type: 'daily' | 'weekly' | 'monthly';
+}): Promise<BackendSubscriptionRow> {
+  const res = await fetch('/api/subscriptions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error || 'Failed to create subscription');
+  }
+  return (await res.json()) as BackendSubscriptionRow;
+}

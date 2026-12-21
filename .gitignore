@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+campus-craving-backend/node_modules/
+campus-craving-frontend/node_modules/
+
+# Build outputs
+dist/
+campus-craving-frontend/dist/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+campus-craving-backend/.env
+
+# Logs & OS files
+npm-debug.log*
+.DS_Store
+Thumbs.db

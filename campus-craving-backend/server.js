@@ -1,0 +1,149 @@
+﻿const express = require('express');
+const cors = require('cors');
+require('dotenv').config();
+const supabase = require('./supabase');
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+app.get('/', (req, res) => {
+  res.send('Campus Craving Backend is running!');
+});
+
+// --- FOOD ITEMS ---
+app.get('/api/food-items', async (req, res) => {
+  const { data, error } = await supabase.from('food_items').select('*');
+  if (error) return res.status(500).json({ error: error.message });
+  res.json(data);
+});
+
+// --- USERS ---
+app.post('/api/users', async (req, res) => {
+  const { full_name, email, student_id, phone, role } = req.body;
+  const userRole = role === 'delivery' ? 'delivery' : 'student';
+  const { data, error } = await supabase
+    .from('users')
+    .insert([{ full_name, email, student_id, phone, role: userRole }])
+    .select()
+    .single();
+  if (error) return res.status(400).json({ error: error.message });
+  res.status(201).json(data);
+});
+
+app.get('/api/users/:studentId', async (req, res) => {
+  const { data, error } = await supabase
+    .from('users')
+    .select('*')
+    .eq('student_id', req.params.studentId)
+    .single();
+  if (error) return res.status(404).json({ error: 'Student not found' });
+  res.json(data);
+});
+
+// --- ORDERS (CREATE + TRACKING) ---
+app.post('/api/orders/full', async (req, res) => {
+  const { created_by, is_group_order, member_ids, items, total_amount } = req.body;
+  if (!items || items.length === 0) return res.status(400).json({ error: 'Cart is empty' });
+
+  const { data: order, error: orderErr } = await supabase
+    .from('orders')
+    .insert([{ created_by, is_group_order: !!is_group_order, total_amount: total_amount || 0, status: 'preparing' }])
+    .select()
+    .single();
+  if (orderErr) return res.status(400).json({ error: orderErr.message });
+
+  const uniqueMembers = [...new Set([created_by, ...(member_ids || [])].filter(Boolean))];
+  if (uniqueMembers.length > 0) {
+    await supabase.from('order_members').insert(uniqueMembers.map((uid) => ({ order_id: order.id, user_id: uid })));
+  }
+
+  const itemRows = items.map((item) => ({
+    order_id: order.id,
+    user_id: item.user_id || created_by,
+    food_item_id: item.food_item_id,
+    quantity: item.quantity,
+    unit_price: item.unit_price
+  }));
+  const { error: itemsErr } = await supabase.from('order_items').insert(itemRows);
+  if (itemsErr) return res.status(400).json({ error: itemsErr.message });
+
+  res.status(201).json({ message: 'Order placed successfully!', order });
+});
+
+app.get('/api/orders/user/:userId', async (req, res) => {
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*, order_items(quantity, unit_price, food_items(name))')
+    .eq('created_by', req.params.userId)
+    .order('created_at', { ascending: false });
+  if (error) return res.status(500).json({ error: error.message });
+  res.json(data);
+});
+
+app.patch('/api/orders/:orderId/status', async (req, res) => {
+  const { status } = req.body;
+  const { data, error } = await supabase
+    .from('orders')
+    .update({ status })
+    .eq('id', req.params.orderId)
+    .select()
+    .single();
+  if (error) return res.status(400).json({ error: error.message });
+  res.json(data);
+});
+
+// --- PAYMENTS ---
+app.post('/api/payments', async (req, res) => {
+  const { order_id, user_id, amount, status } = req.body;
+  const payload = { amount, status: status || 'completed' };
+  if (order_id) payload.order_id = order_id;
+  if (user_id) payload.user_id = user_id;
+
+  const { data, error } = await supabase
+    .from('payments')
+    .insert([payload])
+    .select()
+    .single();
+  if (error) return res.status(400).json({ error: error.message });
+  res.status(201).json(data);
+});
+
+// --- BREAKFAST SUBSCRIPTIONS ---
+app.get('/api/subscriptions/:userId', async (req, res) => {
+  const { data, error } = await supabase
+    .from('subscriptions')
+    .select('*')
+    .eq('user_id', req.params.userId)
+    .order('created_at', { ascending: false });
+  if (error) return res.status(500).json({ error: error.message });
+  res.json(data);
+});
+
+app.post('/api/subscriptions', async (req, res) => {
+  const { user_id, plan_type } = req.body;
+  if (!user_id || !plan_type) return res.status(400).json({ error: 'user_id and plan_type are required' });
+
+  const startDate = new Date();
+  const endDate = new Date(startDate);
+  if (plan_type === 'daily') endDate.setDate(endDate.getDate() + 1);
+  else if (plan_type === 'weekly') endDate.setDate(endDate.getDate() + 7);
+  else if (plan_type === 'monthly') endDate.setDate(endDate.getDate() + 30);
+
+  const { data, error } = await supabase
+    .from('subscriptions')
+    .insert([{
+      user_id,
+      plan_type,
+      status: 'active',
+      start_date: startDate.toISOString().split('T')[0],
+      end_date: endDate.toISOString().split('T')[0]
+    }])
+    .select()
+    .single();
+  if (error) return res.status(400).json({ error: error.message });
+  res.status(201).json(data);
+});
+
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => console.log('Server running on http://localhost:' + PORT));
