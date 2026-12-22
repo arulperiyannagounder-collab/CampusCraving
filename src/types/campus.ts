@@ -263,6 +263,7 @@ export interface AppNotification {
     batchLabel?: string;
     coordinatorId?: string;
     coordinatorName?: string;
+    status?: 'pending' | 'confirmed' | 'declined';
   };
 }
 

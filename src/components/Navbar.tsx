@@ -200,17 +200,23 @@ export function Navbar({
                           className="mt-2 flex items-center gap-2"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              await acceptGroupInviteNotification(n);
-                              setShowNotifs(false);
-                              navigate('/group-order');
-                            }}
-                            className="flex-1 rounded-lg bg-swiggy-orange px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-swiggy-orangeHover"
-                          >
-                            Accept &amp; Join
-                          </button>
+                          {n.metadata?.status === 'confirmed' ? (
+                            <span className="inline-flex flex-1 items-center justify-center rounded-lg bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 dark:bg-green-900/30 dark:text-green-300">
+                              Accepted • Confirmed
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                await acceptGroupInviteNotification(n);
+                                setShowNotifs(false);
+                                navigate('/group-order');
+                              }}
+                              className="flex-1 rounded-lg bg-swiggy-orange px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-swiggy-orangeHover"
+                            >
+                              Accept
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => {

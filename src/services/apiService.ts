@@ -300,6 +300,7 @@ export interface BackendNotificationRow {
     batchLabel?: string;
     coordinatorId?: string;
     coordinatorName?: string;
+    status?: 'pending' | 'confirmed' | 'declined';
   } | null;
   is_read: boolean;
   created_at: string;
@@ -344,6 +345,40 @@ export async function markNotificationReadInApi(id: string): Promise<void> {
   await fetch(`${API_BASE}/api/notifications/${encodeURIComponent(id)}/read`, {
     method: 'PATCH',
   }).catch(() => null);
+}
+
+export async function acceptNotificationInApi(
+  id: string,
+  payload: { studentId?: string; orderId?: string }
+): Promise<{ id: string; is_read: boolean; status?: string; metadata?: BackendNotificationRow['metadata'] } | null> {
+  const res = await fetch(
+    `${API_BASE}/api/notifications/${encodeURIComponent(id)}/accept`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }
+  );
+  if (!res.ok) return null;
+  return (await res.json()) as {
+    id: string;
+    is_read: boolean;
+    status?: string;
+    metadata?: BackendNotificationRow['metadata'];
+  };
+}
+
+export async function fetchOrderMemberStatusesFromApi(
+  orderId: string
+): Promise<Array<{ student_id: string; status: 'pending' | 'confirmed' | 'declined' }>> {
+  const res = await fetch(
+    `${API_BASE}/api/orders/${encodeURIComponent(orderId)}/members`
+  );
+  if (!res.ok) return [];
+  const data = (await res.json()) as {
+    members?: Array<{ student_id: string; status: 'pending' | 'confirmed' | 'declined' }>;
+  };
+  return Array.isArray(data.members) ? data.members : [];
 }
 
 export async function createSubscriptionInApi(payload: {

@@ -188,6 +188,17 @@ app.patch('/api/orders/:orderId/members/:studentId/approval', async (req, res) =
 
 // --- REAL-TIME GROUP INVITE NOTIFICATIONS ---
 const notificationsFallbackStore = new Map();
+const orderMemberConfirmationsStore = new Map();
+
+function recordMemberConfirmation(orderId, studentId, status = 'confirmed') {
+  const oid = String(orderId || '').trim();
+  const sid = String(studentId || '').trim().toUpperCase();
+  if (!oid || !sid) return;
+  if (!orderMemberConfirmationsStore.has(oid)) {
+    orderMemberConfirmationsStore.set(oid, new Map());
+  }
+  orderMemberConfirmationsStore.get(oid).set(sid, status);
+}
 
 async function insertNotificationRecord(payload) {
   const recipientSid = String(payload.recipient_student_id || '').trim().toUpperCase();
@@ -323,6 +334,122 @@ app.patch('/api/notifications/:id/read', async (req, res) => {
   }
 
   res.json({ id, is_read: true });
+});
+
+app.patch('/api/notifications/:id/accept', async (req, res) => {
+  const { id } = req.params;
+  const { studentId, orderId } = req.body || {};
+  let existingRow = null;
+
+  try {
+    const { data } = await supabase
+      .from('notifications')
+      .select('*')
+      .eq('id', id)
+      .maybeSingle();
+    if (data) existingRow = data;
+  } catch {
+    // ignore
+  }
+
+  if (!existingRow) {
+    for (const list of notificationsFallbackStore.values()) {
+      const found = list.find((n) => String(n.id) === String(id));
+      if (found) {
+        existingRow = found;
+        break;
+      }
+    }
+  }
+
+  const nextMetadata = {
+    ...(existingRow?.metadata || {}),
+    status: 'confirmed',
+    acceptedAt: new Date().toISOString(),
+  };
+
+  try {
+    await supabase
+      .from('notifications')
+      .update({ is_read: true, metadata: nextMetadata })
+      .eq('id', id)
+      .catch(() => null);
+  } catch {
+    // ignore
+  }
+
+  for (const [sid, list] of notificationsFallbackStore.entries()) {
+    const updated = list.map((n) =>
+      String(n.id) === String(id) ? { ...n, is_read: true, metadata: nextMetadata } : n
+    );
+    notificationsFallbackStore.set(sid, updated);
+  }
+
+  const targetOrderId = orderId || nextMetadata.orderId;
+  const targetStudentId = String(studentId || existingRow?.recipient_student_id || '')
+    .trim()
+    .toUpperCase();
+
+  if (targetOrderId && targetStudentId) {
+    recordMemberConfirmation(targetOrderId, targetStudentId, 'confirmed');
+    try {
+      await supabase
+        .from('order_members')
+        .update({ approval_status: 'confirmed' })
+        .eq('order_id', targetOrderId)
+        .eq('user_id', targetStudentId)
+        .catch(() => null);
+    } catch {
+      // ignore if order_id is a draft code rather than UUID
+    }
+  }
+
+  res.json({ id, is_read: true, metadata: nextMetadata, status: 'confirmed' });
+});
+
+app.get('/api/orders/:orderId/members', async (req, res) => {
+  const { orderId } = req.params;
+  const statusByStudent = new Map();
+
+  const cachedMap = orderMemberConfirmationsStore.get(orderId);
+  if (cachedMap) {
+    for (const [sid, st] of cachedMap.entries()) {
+      statusByStudent.set(sid, st);
+    }
+  }
+
+  for (const [sid, list] of notificationsFallbackStore.entries()) {
+    for (const n of list) {
+      if (n.metadata?.orderId === orderId && n.metadata?.status) {
+        statusByStudent.set(sid, n.metadata.status);
+      }
+    }
+  }
+
+  try {
+    const { data } = await supabase
+      .from('notifications')
+      .select('recipient_student_id, metadata')
+      .eq('type', 'group_invite')
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (Array.isArray(data)) {
+      for (const row of data) {
+        if (row.metadata?.orderId === orderId && row.metadata?.status) {
+          const sid = String(row.recipient_student_id || '').trim().toUpperCase();
+          if (sid) statusByStudent.set(sid, row.metadata.status);
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  const members = Array.from(statusByStudent.entries()).map(([student_id, status]) => ({
+    student_id,
+    status,
+  }));
+  res.json({ orderId, members });
 });
 
 // --- PAYMENTS ---

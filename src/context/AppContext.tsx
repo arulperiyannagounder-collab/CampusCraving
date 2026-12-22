@@ -42,6 +42,7 @@ import {
   signUpWithSupabase,
 } from '../services/authService';
 import {
+  acceptNotificationInApi,
   addMemberToGroupOrderInApi,
   BackendNotificationRow,
   BackendOrderRow,
@@ -53,6 +54,7 @@ import {
   fetchAllOrdersFromApi,
   fetchFoodItemsFromApi,
   fetchNotificationsFromApi,
+  fetchOrderMemberStatusesFromApi,
   fetchPendingSplitRequestsInApi,
   fetchSplitRequestByIdInApi,
   fetchSubscriptionsFromApi,
@@ -2214,11 +2216,68 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const acceptGroupInviteNotification = async (notif: AppNotification) => {
-    markNotificationRead(notif.id);
     const orderId = notif.metadata?.orderId || selectedBatchId;
+    setNotifications((prev) =>
+      prev.map((n) =>
+        n.id === notif.id
+          ? {
+              ...n,
+              read: true,
+              metadata: { ...(n.metadata || {}), status: 'confirmed' },
+            }
+          : n
+      )
+    );
+    await acceptNotificationInApi(notif.id, {
+      studentId: currentUser?.studentId,
+      orderId,
+    }).catch(() => null);
     const res = await joinGroupByInvite(orderId, currentUser?.studentId);
     return { ok: res.ok, message: res.message };
   };
+
+  useEffect(() => {
+    const hasPendingMember = groupDrafts.some((d) => d.confirmationStatus === 'pending');
+    if (!hasPendingMember || !currentUser) return;
+
+    const invite = Object.values(groupInvites).find(
+      (g) =>
+        normalizeStudentId(g.coordinatorStudentId) ===
+          normalizeStudentId(currentUser.studentId) && g.batchId === selectedBatchId
+    );
+    const orderId = invite?.groupId || selectedBatchId;
+    let cancelled = false;
+
+    const pollMemberStatuses = async () => {
+      const members = await fetchOrderMemberStatusesFromApi(orderId);
+      if (cancelled || members.length === 0) return;
+
+      const statusMap = new Map(
+        members.map((m) => [normalizeStudentId(m.student_id), m.status])
+      );
+
+      setGroupDrafts((prev) => {
+        let changed = false;
+        const next = prev.map((draft) => {
+          const sid = normalizeStudentId(draft.student.studentId);
+          const remoteStatus = statusMap.get(sid);
+          if (remoteStatus && remoteStatus !== draft.confirmationStatus) {
+            changed = true;
+            return { ...draft, confirmationStatus: remoteStatus };
+          }
+          return draft;
+        });
+        return changed ? next : prev;
+      });
+    };
+
+    void pollMemberStatuses();
+    const intervalId = window.setInterval(pollMemberStatuses, 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+    };
+  }, [groupDrafts, groupInvites, selectedBatchId, currentUser]);
 
   return (
     <AppContext.Provider
