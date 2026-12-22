@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Clock, Leaf, Loader2, Repeat, RotateCcw, Wallet } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useDualStreaks } from '../hooks/useDualStreaks';
+import { StreakCalendarCard } from '../components/StreakCalendarCard';
 import {
   fetchMessPassSkips,
   MessPassSummaryResponse,
@@ -68,6 +70,7 @@ const MESS_SCHEDULE: MessMealSlot[] = [
 
 export function MessPassPage() {
   const { currentUser, showToast } = useApp();
+  const { zeroWaste, orderStreak, refreshStreaks } = useDualStreaks();
   const studentId = currentUser?.studentId || 'STU001';
   const storageKey = `swiggy_mess_pass_skipped_${studentId}`;
 
@@ -140,6 +143,8 @@ export function MessPassPage() {
         waste_saved_kg: 0.45,
       });
       applySummaryFromApi(res);
+      window.dispatchEvent(new Event('messpass-updated'));
+      refreshStreaks();
       showToast(
         `Swapped ${slot.day} ${slot.meal} for ₹${slot.creditAmount} Swiggy Money credit!`,
         'success'
@@ -150,6 +155,7 @@ export function MessPassPage() {
       setSkippedIds(nextIds);
       setTotalCredit((prev) => prev + slot.creditAmount);
       setTotalWasteKg((prev) => Number((prev + 0.45).toFixed(2)));
+      window.dispatchEvent(new Event('messpass-updated'));
       showToast(
         `Swapped ${slot.day} ${slot.meal} for ₹${slot.creditAmount} credit (offline mode).`,
         'success'
@@ -169,12 +175,15 @@ export function MessPassPage() {
         meal_type: slot.meal,
       });
       applySummaryFromApi(res);
+      window.dispatchEvent(new Event('messpass-updated'));
+      refreshStreaks();
       showToast(`Restored ${slot.day} ${slot.meal} in your mess schedule.`, 'info');
     } catch {
       const nextIds = skippedIds.filter((id) => id !== slot.id);
       setSkippedIds(nextIds);
       setTotalCredit((prev) => Math.max(0, prev - slot.creditAmount));
       setTotalWasteKg((prev) => Math.max(0, Number((prev - 0.45).toFixed(2))));
+      window.dispatchEvent(new Event('messpass-updated'));
       showToast(`Restored ${slot.day} ${slot.meal} in your mess schedule.`, 'info');
     } finally {
       setLoadingSlotId(null);
@@ -235,6 +244,9 @@ export function MessPassPage() {
           </p>
         </div>
       </div>
+
+      {/* LeetCode-Style Dual Streak & 12-Week Activity Heatmap */}
+      <StreakCalendarCard zeroWaste={zeroWaste} orderStreak={orderStreak} />
 
       {/* Hostel Mess Meal Schedule Grouped by Day */}
       <div className="space-y-6">
