@@ -2,7 +2,19 @@ const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
 const supabase = require('./supabase');
-const { getMcpStatus, searchSwiggyMenu } = require('./swiggyMcp');
+const {
+  getMcpStatus,
+  searchSwiggyMenu,
+  get_addresses,
+  search_restaurants,
+  get_restaurant_menu,
+  update_food_cart,
+  fetch_food_coupons,
+  apply_food_coupon,
+  get_food_cart,
+  place_food_order,
+  track_food_order,
+} = require('./swiggyMcp');
 
 const app = express();
 app.use(cors());
@@ -537,6 +549,64 @@ app.get('/api/mcp/menu', async (req, res) => {
     items: data || [],
     ...(mcpResult.message ? { message: mcpResult.message } : {}),
   });
+});
+
+app.get('/api/mcp/addresses', async (req, res) => {
+  const result = await get_addresses();
+  res.json(result);
+});
+
+app.get('/api/mcp/restaurants', async (req, res) => {
+  const addressId = String(req.query.addressId || '').trim();
+  const query = String(req.query.q || req.query.query || '').trim();
+  const result = await search_restaurants({ addressId, query });
+  const openRestaurants = (result.restaurants || []).filter(
+    (r) => String(r.availabilityStatus || '').toUpperCase() === 'OPEN'
+  );
+  res.json({ ...result, restaurants: openRestaurants });
+});
+
+app.get('/api/mcp/restaurants/:id/menu', async (req, res) => {
+  const result = await get_restaurant_menu({ restaurantId: req.params.id });
+  res.json(result);
+});
+
+app.post('/api/mcp/cart', async (req, res) => {
+  const { restaurantId, items } = req.body || {};
+  const result = await update_food_cart({ restaurantId, items });
+  if (result.error) return res.status(400).json(result);
+  res.json(result);
+});
+
+app.get('/api/mcp/cart', async (req, res) => {
+  const result = await get_food_cart();
+  res.json(result);
+});
+
+app.get('/api/mcp/coupons', async (req, res) => {
+  const cartId = String(req.query.cartId || '').trim();
+  const result = await fetch_food_coupons({ cartId });
+  res.json(result);
+});
+
+app.post('/api/mcp/coupons/apply', async (req, res) => {
+  const { couponCode } = req.body || {};
+  const result = await apply_food_coupon({ couponCode });
+  if (result.error) return res.status(400).json(result);
+  res.json(result);
+});
+
+app.post('/api/mcp/orders', async (req, res) => {
+  const { paymentMethod = 'Cash', confirmed = false } = req.body || {};
+  const result = await place_food_order({ paymentMethod, confirmed });
+  if (!result.success) return res.status(400).json(result);
+  res.status(201).json(result);
+});
+
+app.get('/api/mcp/orders/:id/track', async (req, res) => {
+  const result = await track_food_order({ orderId: req.params.id });
+  if (result.throttled) return res.status(429).json(result);
+  res.json(result);
 });
 
 // --- SWIGGY MESSPASS FLEX (SUPABASE mess_skips) ---

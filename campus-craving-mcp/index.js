@@ -398,5 +398,249 @@ server.tool(
   }
 );
 
+// === 5. SWIGGY BUILDERS CLUB 7-TOOL "ORDER FOOD END-TO-END" RECIPE ===
+let mcpFoodCartFallback = {
+  cartId: 'CART-MCP-01',
+  restaurantId: null,
+  items: [],
+  appliedCoupon: null,
+  to_pay: 0,
+};
+const mcpFoodOrdersFallback = new Map();
+const mcpTrackTimestamps = new Map();
+
+server.tool(
+  'get_addresses',
+  'Resolve saved campus/hostel delivery addresses (defaulting to Home/Hostel category).',
+  {},
+  async () => {
+    const api = await tryBackendApi('/api/mcp/addresses');
+    if (api.ok) return textResult(api.data);
+    return textResult({
+      connected: false,
+      source: 'local-fallback',
+      defaultAddress: {
+        addressId: 'addr-hostel-a',
+        label: 'Hostel A Gate',
+        category: 'Home',
+        isDefault: true,
+      },
+      addresses: [
+        { addressId: 'addr-hostel-a', label: 'Hostel A Gate', category: 'Home', isDefault: true },
+        { addressId: 'addr-hostel-b', label: 'Hostel B Lobby', category: 'Hostel', isDefault: false },
+      ],
+    });
+  }
+);
+
+server.tool(
+  'search_restaurants',
+  'Search open restaurants near the selected campus address, strictly filtered to availabilityStatus === "OPEN".',
+  {
+    addressId: z.string().optional().describe('Saved address ID from get_addresses'),
+    query: z.string().optional().describe('Dish or restaurant search query'),
+  },
+  async ({ addressId, query }) => {
+    const qs = new URLSearchParams();
+    if (addressId) qs.set('addressId', addressId);
+    if (query) qs.set('q', query);
+    const api = await tryBackendApi(`/api/mcp/restaurants?${qs.toString()}`);
+    if (api.ok) {
+      const openOnly = (api.data?.restaurants || []).filter(
+        (r) => String(r.availabilityStatus || '').toUpperCase() === 'OPEN'
+      );
+      return textResult({ ...api.data, restaurants: openOnly });
+    }
+    return textResult({
+      connected: false,
+      source: 'local-fallback',
+      restaurants: [
+        { restaurantId: 'rest-tiffin-express', name: 'Tiffin Express', availabilityStatus: 'OPEN', rating: 4.5 },
+        { restaurantId: 'rest-madurai-spice', name: 'Madurai Spice Kitchen', availabilityStatus: 'OPEN', rating: 4.6 },
+      ],
+    });
+  }
+);
+
+server.tool(
+  'get_restaurant_menu',
+  'Fetch menu items for a restaurant, filtered to inStock items only.',
+  {
+    restaurantId: z.string().describe('Restaurant ID from search_restaurants'),
+  },
+  async ({ restaurantId }) => {
+    const api = await tryBackendApi(`/api/mcp/restaurants/${encodeURIComponent(restaurantId)}/menu`);
+    if (api.ok) return textResult(api.data);
+    return textResult({
+      connected: false,
+      source: 'local-fallback',
+      restaurantId,
+      items: [
+        { itemId: 'item-idli', name: '2 Idli + Vada', price: 45, inStock: true },
+        { itemId: 'item-masala-dosa', name: 'Masala Dosa', price: 65, inStock: true },
+      ],
+    });
+  }
+);
+
+server.tool(
+  'update_food_cart',
+  'Update the single-restaurant food cart with selected items and quantities.',
+  {
+    restaurantId: z.string().describe('Single restaurant ID for this cart'),
+    items: z
+      .array(
+        z.object({
+          itemId: z.string(),
+          name: z.string().optional(),
+          price: z.number().optional(),
+          quantity: z.number().int().min(1),
+        })
+      )
+      .describe('Items to place in the cart'),
+  },
+  async ({ restaurantId, items }) => {
+    const api = await tryBackendApi('/api/mcp/cart', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ restaurantId, items }),
+    });
+    if (api.ok) return textResult(api.data);
+
+    const itemTotal = items.reduce((s, i) => s + Number(i.price || 60) * Number(i.quantity || 1), 0);
+    const to_pay = Number((itemTotal + 10 + itemTotal * 0.05 + 15).toFixed(2));
+    mcpFoodCartFallback = {
+      cartId: 'CART-MCP-01',
+      restaurantId,
+      items,
+      appliedCoupon: null,
+      to_pay,
+    };
+    return textResult({ connected: false, source: 'local-fallback', cart: mcpFoodCartFallback });
+  }
+);
+
+server.tool(
+  'fetch_food_coupons',
+  'Fetch COD-compatible coupons for the active food cart.',
+  {
+    cartId: z.string().optional().describe('Cart ID from update_food_cart'),
+  },
+  async ({ cartId }) => {
+    const qs = cartId ? `?cartId=${encodeURIComponent(cartId)}` : '';
+    const api = await tryBackendApi(`/api/mcp/coupons${qs}`);
+    if (api.ok) return textResult(api.data);
+    return textResult({
+      connected: false,
+      source: 'local-fallback',
+      coupons: [
+        { couponCode: 'CAMPUS20', title: '20% off up to ₹60', codCompatible: true },
+        { couponCode: 'HOSTELFREE', title: 'Flat ₹25 off', codCompatible: true },
+      ],
+    });
+  }
+);
+
+server.tool(
+  'apply_food_coupon',
+  'Apply a COD-compatible coupon code to the active food cart.',
+  {
+    couponCode: z.string().describe('Coupon code (e.g. CAMPUS20, HOSTELFREE)'),
+  },
+  async ({ couponCode }) => {
+    const api = await tryBackendApi('/api/mcp/coupons/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ couponCode }),
+    });
+    if (api.ok) return textResult(api.data);
+    mcpFoodCartFallback.appliedCoupon = couponCode.trim().toUpperCase();
+    mcpFoodCartFallback.to_pay = Math.max(0, Number((mcpFoodCartFallback.to_pay - 25).toFixed(2)));
+    return textResult({ connected: false, source: 'local-fallback', cart: mcpFoodCartFallback });
+  }
+);
+
+server.tool(
+  'get_food_cart',
+  'Retrieve the current food cart summary including to_pay total before placing an order.',
+  {},
+  async () => {
+    const api = await tryBackendApi('/api/mcp/cart');
+    if (api.ok) return textResult(api.data);
+    return textResult({ connected: false, source: 'local-fallback', cart: mcpFoodCartFallback });
+  }
+);
+
+server.tool(
+  'place_food_order',
+  'Place a Cash on Delivery (COD) food order. Enforces hard to_pay <= 1000 INR cap and requires explicit confirmed: true.',
+  {
+    paymentMethod: z.literal('Cash').default('Cash'),
+    confirmed: z.boolean().describe('Must be explicitly true to confirm placing the COD order'),
+  },
+  async ({ paymentMethod, confirmed }) => {
+    if (confirmed !== true) {
+      return textResult({
+        success: false,
+        error: 'Explicit confirmed: true is required before placing a COD food order.',
+      });
+    }
+    const api = await tryBackendApi('/api/mcp/orders', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ paymentMethod, confirmed }),
+    });
+    if (api.ok) return textResult(api.data);
+
+    if (mcpFoodCartFallback.to_pay > 1000) {
+      return textResult({
+        success: false,
+        error: `Hard COD safety cap exceeded: to_pay ₹${mcpFoodCartFallback.to_pay} > ₹1000 INR.`,
+      });
+    }
+    const orderId = `SWG-MCP-${Math.floor(100000 + Math.random() * 900000)}`;
+    const order = {
+      orderId,
+      paymentMethod: 'Cash',
+      to_pay: mcpFoodCartFallback.to_pay,
+      status: 'CONFIRMED',
+      etaMinutes: 22,
+    };
+    mcpFoodOrdersFallback.set(orderId, order);
+    return textResult({ connected: false, source: 'local-fallback', success: true, order });
+  }
+);
+
+server.tool(
+  'track_food_order',
+  'Track live food order status and ETA (enforces a >= 10s polling interval guard).',
+  {
+    orderId: z.string().describe('Order ID returned by place_food_order'),
+  },
+  async ({ orderId }) => {
+    const now = Date.now();
+    const last = mcpTrackTimestamps.get(orderId) || 0;
+    if (last > 0 && now - last < 10000) {
+      return textResult({
+        throttled: true,
+        retryAfterMs: 10000 - (now - last),
+        message: 'Polling interval guard: wait at least 10 seconds between track_food_order calls.',
+        orderId,
+      });
+    }
+    mcpTrackTimestamps.set(orderId, now);
+
+    const api = await tryBackendApi(`/api/mcp/orders/${encodeURIComponent(orderId)}/track`);
+    if (api.ok) return textResult(api.data);
+    return textResult({
+      connected: false,
+      source: 'local-fallback',
+      orderId,
+      status: mcpFoodOrdersFallback.get(orderId)?.status || 'PREPARING',
+      etaMinutes: 18,
+    });
+  }
+);
+
 const transport = new StdioServerTransport();
 await server.connect(transport);
