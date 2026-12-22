@@ -167,19 +167,27 @@ app.patch('/api/orders/split-requests/:splitId/respond', async (req, res) => {
       (m) => String(m.studentId || '').trim().toUpperCase() === targetSid
     );
     if (memberObj && memberObj.userId) {
-      await supabase
-        .from('order_members')
-        .update({ approval_status: decision })
-        .eq('order_id', existing.backendOrderId)
-        .eq('user_id', memberObj.userId)
-        .catch(() => null);
+      try {
+        const { error } = await supabase
+          .from('order_members')
+          .update({ approval_status: decision })
+          .eq('order_id', existing.backendOrderId)
+          .eq('user_id', memberObj.userId);
+        if (error) console.error(error);
+      } catch (err) {
+        console.error(err);
+      }
     }
     if (allApproved) {
-      await supabase
-        .from('orders')
-        .update({ status: 'preparing' })
-        .eq('id', existing.backendOrderId)
-        .catch(() => null);
+      try {
+        const { error } = await supabase
+          .from('orders')
+          .update({ status: 'preparing' })
+          .eq('id', existing.backendOrderId);
+        if (error) console.error(error);
+      } catch (err) {
+        console.error(err);
+      }
     }
   }
 
@@ -189,12 +197,16 @@ app.patch('/api/orders/split-requests/:splitId/respond', async (req, res) => {
 app.patch('/api/orders/:orderId/members/:studentId/approval', async (req, res) => {
   const { approval_status } = req.body;
   const { orderId, studentId } = req.params;
-  await supabase
-    .from('order_members')
-    .update({ approval_status })
-    .eq('order_id', orderId)
-    .eq('user_id', studentId)
-    .catch(() => null);
+  try {
+    const { error } = await supabase
+      .from('order_members')
+      .update({ approval_status })
+      .eq('order_id', orderId)
+      .eq('user_id', studentId);
+    if (error) console.error(error);
+  } catch (err) {
+    console.error(err);
+  }
   res.json({ order_id: orderId, user_id: studentId, approval_status });
 });
 
@@ -260,10 +272,14 @@ app.post('/api/orders/:orderId/members', async (req, res) => {
   const { user_id, student_id, coordinator_id, coordinator_name, batch_label } = req.body || {};
 
   if (user_id) {
-    await supabase
-      .from('order_members')
-      .insert([{ order_id: orderId, user_id }])
-      .catch(() => null);
+    try {
+      const { error } = await supabase
+        .from('order_members')
+        .insert([{ order_id: orderId, user_id }]);
+      if (error) console.error(error);
+    } catch (err) {
+      console.error(err);
+    }
   }
 
   const targetSid = String(student_id || '').trim().toUpperCase();
@@ -331,13 +347,13 @@ app.get('/api/notifications/:studentId', async (req, res) => {
 app.patch('/api/notifications/:id/read', async (req, res) => {
   const { id } = req.params;
   try {
-    await supabase
+    const { error } = await supabase
       .from('notifications')
       .update({ is_read: true })
-      .eq('id', id)
-      .catch(() => null);
-  } catch {
-    // ignore
+      .eq('id', id);
+    if (error) console.error(error);
+  } catch (err) {
+    console.error(err);
   }
 
   for (const [sid, list] of notificationsFallbackStore.entries()) {
@@ -381,13 +397,13 @@ app.patch('/api/notifications/:id/accept', async (req, res) => {
   };
 
   try {
-    await supabase
+    const { error } = await supabase
       .from('notifications')
       .update({ is_read: true, metadata: nextMetadata })
-      .eq('id', id)
-      .catch(() => null);
-  } catch {
-    // ignore
+      .eq('id', id);
+    if (error) console.error(error);
+  } catch (err) {
+    console.error(err);
   }
 
   for (const [sid, list] of notificationsFallbackStore.entries()) {
@@ -405,14 +421,14 @@ app.patch('/api/notifications/:id/accept', async (req, res) => {
   if (targetOrderId && targetStudentId) {
     recordMemberConfirmation(targetOrderId, targetStudentId, 'confirmed');
     try {
-      await supabase
+      const { error } = await supabase
         .from('order_members')
         .update({ approval_status: 'confirmed' })
         .eq('order_id', targetOrderId)
-        .eq('user_id', targetStudentId)
-        .catch(() => null);
-    } catch {
-      // ignore if order_id is a draft code rather than UUID
+        .eq('user_id', targetStudentId);
+      if (error) console.error(error);
+    } catch (err) {
+      console.error(err);
     }
   }
 
