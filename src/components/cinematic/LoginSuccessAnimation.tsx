@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CheckCircle2, MapPin, SkipForward, Sparkles } from 'lucide-react';
+import { Bike, CheckCircle2, MapPin, SkipForward } from 'lucide-react';
 import { DeliveryBiker, HappyStudent, RestaurantBuilding } from './DeliveryAssets';
 
 interface LoginSuccessAnimationProps {
@@ -64,7 +64,7 @@ export function LoginSuccessAnimation({
       {/* Top Progress + Skip */}
       <div className="relative z-30 mx-auto flex max-w-6xl items-center justify-between px-5 pt-5 sm:px-8">
         <div className="flex items-center gap-2 rounded-full bg-white/85 px-4 py-2 text-xs font-bold text-[#3D2616] shadow-sm backdrop-blur-md">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-[#60B246]" />
+          <span className="h-2 w-2 rounded-full bg-[#60B246]" />
           <span>Delivering to {studentName} • {hostelBlock}</span>
         </div>
 
@@ -247,7 +247,7 @@ export function LoginSuccessAnimation({
             transition={{ duration: 0.3 }}
             className="inline-flex max-w-md items-center gap-2 rounded-2xl bg-white/95 px-4 py-2.5 text-center text-xs font-bold text-[#3D2616] shadow-lg backdrop-blur-md sm:rounded-full sm:px-5 sm:text-sm"
           >
-            <Sparkles className="h-4 w-4 text-swiggy-orange shrink-0" />
+            <Bike className="h-4 w-4 text-[#FC8019] shrink-0" />
             <span className="leading-snug">
               {scene === 'CARD_EXIT' && 'Authenticated! Dispatching your morning rider...'}
               {scene === 'FOOD_PICKUP' &&

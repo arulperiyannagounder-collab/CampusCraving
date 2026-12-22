@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { SkipForward, Sparkles, UtensilsCrossed } from 'lucide-react';
+import { Bike, SkipForward, UtensilsCrossed } from 'lucide-react';
 import { DeliveryBiker, RestaurantBuilding } from './DeliveryAssets';
 
 interface IntroAnimationProps {
@@ -77,10 +77,8 @@ export function IntroAnimation({ onComplete }: IntroAnimationProps) {
         className="relative h-full w-full"
       >
         {/* Warm Morning Sun */}
-        <motion.div
-          animate={{ scale: [1, 1.06, 1] }}
-          transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute right-[12%] top-[10%] h-28 w-28 rounded-full bg-gradient-to-br from-[#FFF9E6] to-[#FC8019]/40 blur-[2px] sm:h-40 sm:w-40"
+        <div
+          className="absolute right-[12%] top-[10%] h-28 w-28 rounded-full bg-gradient-to-br from-[#FFF9E6] to-[#FC8019]/35 sm:h-40 sm:w-40"
         />
 
         {/* Drifting Morning Clouds */}
@@ -196,7 +194,7 @@ export function IntroAnimation({ onComplete }: IntroAnimationProps) {
             transition={{ duration: 0.35 }}
             className="inline-flex max-w-md items-center gap-2 rounded-2xl bg-white/95 px-4 py-2.5 text-center text-xs font-bold text-[#3D2616] shadow-lg backdrop-blur-md sm:rounded-full sm:px-5 sm:text-sm"
           >
-            <Sparkles className="h-4 w-4 shrink-0 text-swiggy-orange" />
+            <Bike className="h-4 w-4 shrink-0 text-[#FC8019]" />
             <span className="leading-snug">
               {scene === 'STREET_INTRO' && 'Morning 6:45 AM • Your campus delivery rider is rolling out'}
               {scene === 'RESTAURANT_ARRIVAL' &&
