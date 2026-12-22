@@ -1,7 +1,8 @@
-﻿const express = require('express');
+const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
 const supabase = require('./supabase');
+const { getMcpStatus, searchSwiggyMenu } = require('./swiggyMcp');
 
 const app = express();
 app.use(cors());
@@ -235,6 +236,41 @@ app.post('/api/subscriptions', async (req, res) => {
     .single();
   if (error) return res.status(400).json({ error: error.message });
   res.status(201).json(data);
+});
+
+// --- SWIGGY MCP INTEGRATION (WITH SUPABASE FALLBACK) ---
+app.get('/api/mcp/status', async (req, res) => {
+  const status = await getMcpStatus();
+  res.json(status);
+});
+
+app.get('/api/mcp/menu', async (req, res) => {
+  const query = String(req.query.q || '').trim();
+  const mcpResult = await searchSwiggyMenu(query);
+
+  if (mcpResult.connected && Array.isArray(mcpResult.items) && mcpResult.items.length > 0) {
+    return res.json({
+      connected: true,
+      source: 'swiggy-mcp',
+      query,
+      items: mcpResult.items,
+    });
+  }
+
+  let dbQuery = supabase.from('food_items').select('*');
+  if (query) {
+    dbQuery = dbQuery.ilike('name', `%${query}%`);
+  }
+  const { data, error } = await dbQuery;
+  if (error) return res.status(500).json({ error: error.message });
+
+  res.json({
+    connected: false,
+    source: 'supabase-fallback',
+    query,
+    items: data || [],
+    ...(mcpResult.message ? { message: mcpResult.message } : {}),
+  });
 });
 
 const PORT = process.env.PORT || 5000;
