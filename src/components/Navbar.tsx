@@ -219,7 +219,7 @@ export function Navbar({
               </button>
 
               {showStreaks && (
-                <div className="absolute right-0 mt-2 w-80 whitespace-normal rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-xl z-50 dark:border-gray-800 dark:bg-[#1a1a1d]">
+                <div className="absolute right-0 mt-2 w-80 sm:w-[340px] max-w-[calc(100vw-2rem)] whitespace-normal rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-xl z-50 dark:border-gray-800 dark:bg-[#1a1a1d]">
                   <div className="flex items-center justify-between border-b border-gray-100 pb-2.5 dark:border-gray-800">
                     <span className="text-xs font-extrabold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                       Campus Streaks
@@ -229,39 +229,79 @@ export function Navbar({
                     </span>
                   </div>
 
-                  <div className="mt-3 grid grid-cols-2 gap-2.5">
+                  <div className="mt-3 space-y-2.5">
                     {/* Zero-Waste Streak */}
-                    <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-3 dark:border-emerald-900/40 dark:bg-emerald-950/20">
-                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#059669] dark:text-emerald-400">
-                        <Leaf className="h-3.5 w-3.5 shrink-0" />
-                        <span>Zero-Waste</span>
+                    <div className="rounded-xl border border-emerald-200/80 bg-[#ECFDF5]/70 p-3 dark:border-emerald-900/40 dark:bg-emerald-950/20">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-[#059669] dark:text-emerald-400">
+                          <Leaf className="h-3.5 w-3.5 shrink-0" />
+                          <span>Zero-Waste Streak</span>
+                        </div>
+                        <p className="text-base font-extrabold text-gray-900 dark:text-gray-100">
+                          {zeroWaste.currentStreak}{' '}
+                          <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+                            {zeroWaste.currentStreak === 1 ? 'day' : 'days'}
+                          </span>
+                        </p>
                       </div>
-                      <p className="mt-1.5 text-xl font-extrabold text-gray-900 dark:text-gray-100">
-                        {zeroWaste.currentStreak}{' '}
-                        <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
-                          {zeroWaste.currentStreak === 1 ? 'day' : 'days'}
-                        </span>
+                      <p className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
+                        Max {zeroWaste.maxStreak} • {zeroWaste.totalCount} meals swapped
                       </p>
-                      <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
-                        Max {zeroWaste.maxStreak} • {zeroWaste.totalCount} swapped
-                      </p>
+                      <div className="mt-2 rounded-lg bg-[#ECFDF5] px-2.5 py-1.5 dark:bg-emerald-950/50">
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className="font-semibold text-[#059669] dark:text-emerald-300">
+                            5-day streak unlocks ₹25 Bonus Swiggy Money
+                          </span>
+                          <span className="shrink-0 font-extrabold text-[#059669] dark:text-emerald-400">
+                            {Math.min(zeroWaste.currentStreak, 5)} / 5 days
+                          </span>
+                        </div>
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-emerald-200/70 dark:bg-emerald-900/60">
+                          <div
+                            className="h-full rounded-full bg-[#059669] transition-all duration-300"
+                            style={{
+                              width: `${Math.round((Math.min(zeroWaste.currentStreak, 5) / 5) * 100)}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
                     </div>
 
-                    {/* Order Streak */}
-                    <div className="rounded-xl border border-orange-200/80 bg-orange-50/50 p-3 dark:border-orange-900/40 dark:bg-orange-500/10">
-                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#FC8019]">
-                        <Flame className="h-3.5 w-3.5 shrink-0" />
-                        <span>Order Streak</span>
+                    {/* Daily Campus Streak */}
+                    <div className="rounded-xl border border-orange-200/80 bg-[#FFF7ED]/70 p-3 dark:border-orange-900/40 dark:bg-orange-500/10">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-[#FC8019]">
+                          <Flame className="h-3.5 w-3.5 shrink-0" />
+                          <span>Daily Campus Streak</span>
+                        </div>
+                        <p className="text-base font-extrabold text-gray-900 dark:text-gray-100">
+                          {orderStreak.currentStreak}{' '}
+                          <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
+                            {orderStreak.currentStreak === 1 ? 'day' : 'days'}
+                          </span>
+                        </p>
                       </div>
-                      <p className="mt-1.5 text-xl font-extrabold text-gray-900 dark:text-gray-100">
-                        {orderStreak.currentStreak}{' '}
-                        <span className="text-xs font-semibold text-gray-500 dark:text-gray-400">
-                          {orderStreak.currentStreak === 1 ? 'day' : 'days'}
-                        </span>
+                      <p className="mt-0.5 text-[11px] leading-snug text-gray-500 dark:text-gray-400">
+                        Order any daily meal or snack (even ₹25 chai) to keep your streak alive.
                       </p>
-                      <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
-                        Max {orderStreak.maxStreak} • {orderStreak.totalCount} orders
-                      </p>
+                      <div className="mt-2 rounded-lg bg-[#FFF7ED] px-2.5 py-1.5 dark:bg-orange-500/15">
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className="font-semibold text-[#C25A0A] dark:text-orange-300">
+                            7-day streak unlocks Free Delivery on Snacks
+                          </span>
+                          <span className="shrink-0 font-extrabold text-[#FC8019]">
+                            {Math.min(orderStreak.currentStreak, 7)} / 7 days
+                          </span>
+                        </div>
+                        <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-orange-200/70 dark:bg-orange-950/60">
+                          <div
+                            className="h-full rounded-full bg-[#FC8019] transition-all duration-300"
+                            style={{
+                              width: `${Math.round((Math.min(orderStreak.currentStreak, 7) / 7) * 100)}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
 

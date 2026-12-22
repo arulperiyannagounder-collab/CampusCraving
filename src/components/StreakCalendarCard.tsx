@@ -16,6 +16,14 @@ export function StreakCalendarCard({ zeroWaste, orderStreak }: StreakCalendarCar
   const activeStats = mode === 'zero-waste' ? zeroWaste : orderStreak;
   const weeks = useMemo(() => build12WeekHeatmap(activeStats, mode), [activeStats, mode]);
 
+  const milestoneTarget = mode === 'zero-waste' ? 5 : 7;
+  const milestoneProgress = Math.min(activeStats.currentStreak, milestoneTarget);
+  const milestonePct = Math.round((milestoneProgress / milestoneTarget) * 100);
+  const milestoneText =
+    mode === 'zero-waste'
+      ? '5-day streak unlocks ₹25 Bonus Swiggy Money'
+      : '7-day streak unlocks Free Delivery on Snacks';
+
   const getCellStyle = (level: 0 | 1 | 2 | 3, isFuture: boolean) => {
     if (isFuture) {
       return 'opacity-30 bg-[#F3F4F6] dark:bg-[#242428]';
@@ -56,7 +64,10 @@ export function StreakCalendarCard({ zeroWaste, orderStreak }: StreakCalendarCar
               Streak &amp; Activity Heatmap
             </h2>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              {hoveredLabel || 'Last 12 weeks of campus activity'}
+              {hoveredLabel ||
+                (mode === 'orders'
+                  ? 'Order any daily meal or snack (even ₹25 chai) to keep your streak alive.'
+                  : 'Last 12 weeks of campus activity')}
             </p>
           </div>
         </div>
@@ -83,7 +94,7 @@ export function StreakCalendarCard({ zeroWaste, orderStreak }: StreakCalendarCar
                 : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100'
             }`}
           >
-            Order Streak
+            Daily Campus Streak
           </button>
         </div>
       </div>
@@ -119,6 +130,50 @@ export function StreakCalendarCard({ zeroWaste, orderStreak }: StreakCalendarCar
           <p className="mt-0.5 text-lg font-extrabold text-gray-900 dark:text-gray-100">
             {activeStats.totalActiveDays}
           </p>
+        </div>
+      </div>
+
+      {/* Reward Milestone Pill */}
+      <div
+        className={`mt-3 rounded-xl border px-3.5 py-2.5 ${
+          mode === 'zero-waste'
+            ? 'border-emerald-200/80 bg-[#ECFDF5] dark:border-emerald-900/40 dark:bg-emerald-950/30'
+            : 'border-orange-200/80 bg-[#FFF7ED] dark:border-orange-900/40 dark:bg-orange-500/10'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2 text-xs">
+          <span
+            className={`font-semibold ${
+              mode === 'zero-waste'
+                ? 'text-[#059669] dark:text-emerald-300'
+                : 'text-[#C25A0A] dark:text-orange-300'
+            }`}
+          >
+            {milestoneText}
+          </span>
+          <span
+            className={`shrink-0 font-extrabold ${
+              mode === 'zero-waste'
+                ? 'text-[#059669] dark:text-emerald-400'
+                : 'text-[#FC8019]'
+            }`}
+          >
+            {milestoneProgress} / {milestoneTarget} days
+          </span>
+        </div>
+        <div
+          className={`mt-2 h-1.5 w-full overflow-hidden rounded-full ${
+            mode === 'zero-waste'
+              ? 'bg-emerald-200/70 dark:bg-emerald-950'
+              : 'bg-orange-200/70 dark:bg-orange-950/60'
+          }`}
+        >
+          <div
+            className={`h-full rounded-full transition-all duration-300 ${
+              mode === 'zero-waste' ? 'bg-[#059669]' : 'bg-[#FC8019]'
+            }`}
+            style={{ width: `${milestonePct}%` }}
+          />
         </div>
       </div>
 
