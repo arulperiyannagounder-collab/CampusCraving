@@ -142,47 +142,54 @@ export function MessPassPage() {
         </div>
       </div>
 
-      {/* Hostel Mess Meal Schedule */}
-      <div className="space-y-3">
-        {MESS_SCHEDULE.map((slot) => {
-          const isSkipped = skippedIds.includes(slot.id);
+      {/* Hostel Mess Meal Schedule Grouped by Day */}
+      <div className="space-y-6">
+        {(['Today', 'Tomorrow'] as const).map((dayGroup) => {
+          const daySlots = MESS_SCHEDULE.filter((s) => s.day === dayGroup);
           return (
-            <div
-              key={slot.id}
-              className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-[#1a1a1d]"
-            >
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-md bg-gray-100 px-2 py-0.5 text-[11px] font-bold text-gray-800 dark:bg-[#242428] dark:text-gray-200">
-                    {slot.day}
-                  </span>
-                  <h3 className="text-sm font-extrabold text-gray-900 dark:text-gray-100">
-                    {slot.meal}
-                  </h3>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
-                    <Clock className="h-3 w-3" />
-                    Opt out ≥ 4 hrs in advance
-                  </span>
-                </div>
-                <p className="text-xs text-gray-500 dark:text-gray-400">
-                  {slot.timing} • {slot.menuSummary}
-                </p>
-              </div>
+            <section key={dayGroup} className="space-y-3">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                {dayGroup.toUpperCase()}
+              </h2>
+              {daySlots.map((slot) => {
+                const isSkipped = skippedIds.includes(slot.id);
+                return (
+                  <div
+                    key={slot.id}
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-[#1a1a1d]"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-sm font-extrabold text-gray-900 dark:text-gray-100">
+                          {slot.meal}
+                        </h3>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
+                          <Clock className="h-3 w-3" />
+                          Opt out ≥ 4 hrs in advance
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-500 dark:text-gray-400">
+                        {slot.timing} • {slot.menuSummary}
+                      </p>
+                    </div>
 
-              <button
-                type="button"
-                onClick={() => handleToggleSkip(slot)}
-                className={`rounded-xl px-4 py-2.5 text-xs font-bold transition ${
-                  isSkipped
-                    ? 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-400'
-                    : 'bg-swiggy-orange text-white shadow-sm hover:bg-swiggy-orangeHover'
-                }`}
-              >
-                {isSkipped
-                  ? `Swapped (+₹${slot.creditAmount} Credit) ✓`
-                  : `Skip & Swap for ₹${slot.creditAmount} Credit`}
-              </button>
-            </div>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleSkip(slot)}
+                      className={`inline-flex items-center justify-center rounded-xl px-4 py-2.5 text-xs font-bold transition sm:min-w-[220px] ${
+                        isSkipped
+                          ? 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-400'
+                          : 'bg-swiggy-orange text-white shadow-sm hover:bg-swiggy-orangeHover'
+                      }`}
+                    >
+                      {isSkipped
+                        ? `Swapped (+₹${slot.creditAmount} Credit) ✓`
+                        : `Skip & Swap for ₹${slot.creditAmount} Credit`}
+                    </button>
+                  </div>
+                );
+              })}
+            </section>
           );
         })}
       </div>

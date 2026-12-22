@@ -8,6 +8,7 @@ interface PlaylistSpot {
   vendor: string;
   price: number;
   note: string;
+  isVeg: boolean;
 }
 
 interface CuratedPlaylist {
@@ -29,9 +30,9 @@ const CURATED_PLAYLISTS: CuratedPlaylist[] = [
     rating: 4.9,
     description: 'Crispy ghee roasts and budget morning tiffin vetted by final-year hostellers.',
     spots: [
-      { name: 'Masala Dosa', vendor: 'Tiffin Express', price: 50, note: 'Extra crispy with 2 chutneys' },
-      { name: 'Plain Dosa', vendor: 'Sri Murugan Mess', price: 45, note: 'Quick 8 AM counter pickup' },
-      { name: 'Onion Rava Dosa', vendor: 'Campus Corner Cafe', price: 75, note: 'Best paired with filter coffee' },
+      { name: 'Masala Dosa', vendor: 'Tiffin Express', price: 50, note: 'Extra crispy with 2 chutneys', isVeg: true },
+      { name: 'Plain Dosa', vendor: 'Sri Murugan Mess', price: 45, note: 'Quick 8 AM counter pickup', isVeg: true },
+      { name: 'Onion Rava Dosa', vendor: 'Campus Corner Cafe', price: 75, note: 'Best paired with filter coffee', isVeg: true },
     ],
   },
   {
@@ -42,8 +43,8 @@ const CURATED_PLAYLISTS: CuratedPlaylist[] = [
     rating: 4.8,
     description: 'Aromatic Seeraga Samba & Hyderabadi biryani spots open during exam nights.',
     spots: [
-      { name: 'Chicken Biryani', vendor: 'Madurai Spice Kitchen', price: 120, note: 'Top campus favorite' },
-      { name: 'Veg Dum Biryani', vendor: 'Green Leaf Kitchen', price: 110, note: 'Includes onion raita & salna' },
+      { name: 'Chicken Biryani', vendor: 'Madurai Spice Kitchen', price: 120, note: 'Top campus favorite', isVeg: false },
+      { name: 'Veg Dum Biryani', vendor: 'Green Leaf Kitchen', price: 110, note: 'Includes onion raita & salna', isVeg: true },
     ],
   },
   {
@@ -54,9 +55,9 @@ const CURATED_PLAYLISTS: CuratedPlaylist[] = [
     rating: 4.9,
     description: 'FSSAI-verified, zero-oil-overload morning & evening meals ideal for first-years.',
     spots: [
-      { name: '2 Idli', vendor: 'Tiffin Express', price: 45, note: 'Light, steamed & easy on stomach' },
-      { name: 'Curd Rice', vendor: 'Annapoorna Campus Box', price: 65, note: 'Fresh homemade curd with pomegranate' },
-      { name: 'Cold Coffee', vendor: 'Campus Brew Bar', price: 45, note: 'Sealed bottle delivery' },
+      { name: '2 Idli', vendor: 'Tiffin Express', price: 45, note: 'Light, steamed & easy on stomach', isVeg: true },
+      { name: 'Curd Rice', vendor: 'Annapoorna Campus Box', price: 65, note: 'Fresh homemade curd with pomegranate', isVeg: true },
+      { name: 'Cold Coffee', vendor: 'Campus Brew Bar', price: 45, note: 'Sealed bottle delivery', isVeg: true },
     ],
   },
 ];
@@ -111,7 +112,7 @@ export function FreshersGuidePage() {
       </div>
 
       {/* Senior Rewards Earned Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-[#1a1a1d]">
+      <div className="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-[#1a1a1d] sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-swiggy-orangeLight text-swiggy-orange dark:bg-swiggy-orange/15">
             <Award className="h-5 w-5" />
@@ -180,13 +181,29 @@ export function FreshersGuidePage() {
                       className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 dark:border-gray-800 dark:bg-[#1a1a1d]"
                     >
                       <div>
-                        <p className="text-sm font-bold text-gray-900 dark:text-gray-100">
-                          {spot.name}{' '}
-                          <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                            • {spot.vendor}
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border bg-white dark:bg-[#242428] ${
+                              spot.isVeg ? 'border-emerald-600' : 'border-red-600'
+                            }`}
+                            title={spot.isVeg ? 'Vegetarian' : 'Non-Vegetarian'}
+                          >
+                            <span
+                              className={`h-2 w-2 rounded-full ${
+                                spot.isVeg ? 'bg-emerald-600' : 'bg-red-600'
+                              }`}
+                            />
                           </span>
+                          <p className="text-sm font-bold text-gray-900 dark:text-gray-100">
+                            {spot.name}{' '}
+                            <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                              • {spot.vendor}
+                            </span>
+                          </p>
+                        </div>
+                        <p className="mt-0.5 pl-6 text-xs text-gray-500 dark:text-gray-400">
+                          {spot.note}
                         </p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">{spot.note}</p>
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="text-sm font-extrabold text-gray-900 dark:text-gray-100">

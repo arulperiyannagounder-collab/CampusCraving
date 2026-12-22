@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, Leaf, MapPin, ShoppingBag } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { FoodImage } from '../components/FoodImage';
 
 interface GrabBag {
   id: string;
@@ -10,6 +11,7 @@ interface GrabBag {
   originalWorth: number;
   initialRemaining: number;
   contentsHint: string;
+  imageKey: string;
 }
 
 const GRAB_BAGS: GrabBag[] = [
@@ -21,6 +23,7 @@ const GRAB_BAGS: GrabBag[] = [
     originalWorth: 250,
     initialRemaining: 6,
     contentsHint: 'Assorted veg puffs, croissants & muffins',
+    imageKey: 'puffs',
   },
   {
     id: 'bag-biryani',
@@ -30,6 +33,7 @@ const GRAB_BAGS: GrabBag[] = [
     originalWorth: 280,
     initialRemaining: 4,
     contentsHint: '1 full Dum Biryani + Raita + Salna',
+    imageKey: 'chicken-biryani',
   },
   {
     id: 'bag-tiffin',
@@ -39,6 +43,7 @@ const GRAB_BAGS: GrabBag[] = [
     originalWorth: 180,
     initialRemaining: 7,
     contentsHint: 'Idli/Dosa surplus combo with fresh chutneys',
+    imageKey: 'idli',
   },
   {
     id: 'bag-snacks',
@@ -48,6 +53,7 @@ const GRAB_BAGS: GrabBag[] = [
     originalWorth: 160,
     initialRemaining: 5,
     contentsHint: 'Samosas, cutlets & sandwich pack',
+    imageKey: 'samosa',
   },
 ];
 
@@ -169,15 +175,20 @@ export function MessRescuePage() {
           return (
             <div
               key={bag.id}
-              className="flex flex-col justify-between rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-[#1a1a1d]"
+              className="flex h-full flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-[#1a1a1d]"
             >
-              <div>
+              <div className="relative h-32 w-full shrink-0">
+                <FoodImage imageKey={bag.imageKey} alt={bag.title} className="h-full w-full" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
+                <span className="absolute left-3 top-3 inline-block rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white shadow">
+                  {discountPct}% OFF • {left} bags left
+                </span>
+              </div>
+
+              <div className="flex flex-1 flex-col p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <span className="inline-block rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
-                      {discountPct}% OFF • {left} bags left
-                    </span>
-                    <h3 className="mt-2 text-lg font-extrabold text-gray-900 dark:text-gray-100">
+                    <h3 className="text-lg font-extrabold text-gray-900 dark:text-gray-100">
                       {bag.title}
                     </h3>
                     <p className="flex items-center gap-1 text-xs font-medium text-gray-500 dark:text-gray-400">
@@ -185,7 +196,7 @@ export function MessRescuePage() {
                       {bag.vendor}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="text-right shrink-0">
                     <span className="text-xl font-extrabold text-swiggy-orange">
                       ₹{bag.rescuePrice}
                     </span>
@@ -196,17 +207,19 @@ export function MessRescuePage() {
                 <p className="mt-3 rounded-xl bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-[#242428] dark:text-gray-300">
                   Mystery Bag Hint: {bag.contentsHint}
                 </p>
-              </div>
 
-              <button
-                type="button"
-                disabled={left === 0}
-                onClick={() => handleReserve(bag)}
-                className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-swiggy-orange py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-swiggy-orangeHover disabled:cursor-not-allowed disabled:bg-gray-300 dark:disabled:bg-gray-700"
-              >
-                <ShoppingBag className="h-4 w-4" />
-                {left === 0 ? 'Sold Out Tonight' : `Reserve Bag (${deliveryMode})`}
-              </button>
+                <div className="mt-auto pt-4">
+                  <button
+                    type="button"
+                    disabled={left === 0}
+                    onClick={() => handleReserve(bag)}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-swiggy-orange py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-swiggy-orangeHover disabled:cursor-not-allowed disabled:bg-gray-300 dark:disabled:bg-gray-700"
+                  >
+                    <ShoppingBag className="h-4 w-4" />
+                    {left === 0 ? 'Sold Out Tonight' : `Reserve Bag (${deliveryMode})`}
+                  </button>
+                </div>
+              </div>
             </div>
           );
         })}
