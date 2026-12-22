@@ -16,13 +16,13 @@ export function StreakCalendarCard({ zeroWaste, orderStreak }: StreakCalendarCar
   const activeStats = mode === 'zero-waste' ? zeroWaste : orderStreak;
   const weeks = useMemo(() => build12WeekHeatmap(activeStats, mode), [activeStats, mode]);
 
-  const milestoneTarget = mode === 'zero-waste' ? 5 : 7;
+  const milestoneTarget = 5;
   const milestoneProgress = Math.min(activeStats.currentStreak, milestoneTarget);
   const milestonePct = Math.round((milestoneProgress / milestoneTarget) * 100);
   const milestoneText =
     mode === 'zero-waste'
       ? '5-day streak unlocks ₹25 Bonus Swiggy Money'
-      : '7-day streak unlocks Free Delivery on Snacks';
+      : '5-day streak unlocks 1× Free Delivery';
 
   const getCellStyle = (level: 0 | 1 | 2 | 3, isFuture: boolean) => {
     if (isFuture) {

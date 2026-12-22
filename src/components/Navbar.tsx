@@ -287,17 +287,17 @@ export function Navbar({
                       <div className="mt-2 rounded-lg bg-[#FFF7ED] px-2.5 py-1.5 dark:bg-orange-500/15">
                         <div className="flex items-center justify-between gap-2 text-[11px]">
                           <span className="font-semibold text-[#C25A0A] dark:text-orange-300">
-                            7-day streak unlocks Free Delivery on Snacks
+                            5-day streak unlocks 1× Free Delivery
                           </span>
                           <span className="shrink-0 font-extrabold text-[#FC8019]">
-                            {Math.min(orderStreak.currentStreak, 7)} / 7 days
+                            {Math.min(orderStreak.currentStreak, 5)} / 5 days
                           </span>
                         </div>
                         <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-orange-200/70 dark:bg-orange-950/60">
                           <div
                             className="h-full rounded-full bg-[#FC8019] transition-all duration-300"
                             style={{
-                              width: `${Math.round((Math.min(orderStreak.currentStreak, 7) / 7) * 100)}%`,
+                              width: `${Math.round((Math.min(orderStreak.currentStreak, 5) / 5) * 100)}%`,
                             }}
                           />
                         </div>
