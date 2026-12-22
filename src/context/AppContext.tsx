@@ -307,7 +307,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const [experienceState, setExperienceState] = useState<ExperienceState>(() => {
     if (currentUserId || localStorage.getItem(STORAGE_KEYS.DELIVERY_PARTNER)) return 'HOME_PAGE';
-    if (sessionStorage.getItem(STORAGE_KEYS.INTRO_SEEN) === 'true') return 'LOGIN_PAGE';
     return 'INTRO_ANIMATION';
   });
 

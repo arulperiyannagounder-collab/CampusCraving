@@ -61,11 +61,16 @@ function AppRoutes() {
     currentUser,
     isAuthenticated,
   } = useApp();
+  const location = useLocation();
+  const showIntroOverlay =
+    experienceState === 'INTRO_ANIMATION' &&
+    !isAuthenticated &&
+    location.pathname !== '/auth/callback';
 
   return (
     <>
       <AnimatePresence mode="wait">
-        {experienceState === 'INTRO_ANIMATION' && !isAuthenticated && (
+        {showIntroOverlay && (
           <IntroAnimation key="intro" onComplete={completeIntro} />
         )}
 
@@ -79,7 +84,7 @@ function AppRoutes() {
         )}
       </AnimatePresence>
 
-      {experienceState !== 'LOGIN_SUCCESS_ANIMATION' && (
+      {experienceState !== 'LOGIN_SUCCESS_ANIMATION' && !showIntroOverlay && (
         <Routes>
           <Route
             path="/login"
