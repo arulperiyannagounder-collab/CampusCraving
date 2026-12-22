@@ -3,13 +3,17 @@ import {
   CalendarCheck,
   CheckCircle2,
   ClipboardList,
+  Compass,
   Home,
+  Leaf,
   LogOut,
   Package,
+  Repeat,
   ShoppingCart,
   User,
   Users,
   Utensils,
+  Wallet,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 
@@ -21,6 +25,13 @@ const STUDENT_NAV_ITEMS = [
   { to: '/cart', label: 'Cart', icon: ShoppingCart },
   { to: '/orders', label: 'My Orders', icon: ClipboardList },
   { to: '/profile', label: 'Profile', icon: User },
+];
+
+const CAMPUS_EXCLUSIVE_ITEMS = [
+  { to: '/parent-wallet', label: 'ParentWallet', icon: Wallet },
+  { to: '/mess-rescue', label: 'MessRescue', icon: Leaf },
+  { to: '/mess-pass', label: 'MessPass Flex', icon: Repeat },
+  { to: '/freshers-guide', label: 'FreshersGuide', icon: Compass },
 ];
 
 const DELIVERY_NAV_ITEMS = [
@@ -125,6 +136,32 @@ export function Sidebar() {
                     )}
                   </>
                 )}
+              </NavLink>
+            );
+          })}
+
+          <div className="pt-3 pb-1 px-3.5">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+              Campus Exclusives
+            </p>
+          </div>
+
+          {CAMPUS_EXCLUSIVE_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                    isActive
+                      ? 'bg-swiggy-orange text-white shadow-sm'
+                      : 'text-gray-700 hover:bg-swiggy-orangeLight hover:text-swiggy-orange dark:text-gray-300 dark:hover:bg-white/5 dark:hover:text-swiggy-orange'
+                  }`
+                }
+              >
+                <Icon className="h-4 w-4" />
+                <span>{item.label}</span>
               </NavLink>
             );
           })}

@@ -20,6 +20,10 @@ import { SubscriptionPage } from './pages/SubscriptionPage';
 import { OrdersPage } from './pages/OrdersPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { DeliveryPage } from './pages/DeliveryPage';
+import { ParentWalletPage } from './pages/ParentWalletPage';
+import { MessRescuePage } from './pages/MessRescuePage';
+import { MessPassPage } from './pages/MessPassPage';
+import { FreshersGuidePage } from './pages/FreshersGuidePage';
 
 const REDIRECT_AFTER_LOGIN_KEY = 'swiggy_campus_redirect_after_login';
 
@@ -204,6 +208,38 @@ function AppRoutes() {
             element={
               <ProtectedRoute>
                 <DeliveryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/parent-wallet"
+            element={
+              <ProtectedRoute>
+                <ParentWalletPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/mess-rescue"
+            element={
+              <ProtectedRoute>
+                <MessRescuePage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/mess-pass"
+            element={
+              <ProtectedRoute>
+                <MessPassPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/freshers-guide"
+            element={
+              <ProtectedRoute>
+                <FreshersGuidePage />
               </ProtectedRoute>
             }
           />
