@@ -13,6 +13,7 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { AuthBackdrop } from '../components/AuthBackdrop';
 
 export function ForgotPasswordPage() {
   const { resetPassword } = useApp();
@@ -57,11 +58,11 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] flex items-center justify-center p-4 sm:p-6">
+    <AuthBackdrop>
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md rounded-3xl border border-gray-100 bg-white p-6 shadow-xl sm:p-8"
+        className="w-full max-w-md rounded-3xl border border-white/70 bg-white/90 p-6 shadow-2xl backdrop-blur-md dark:border-gray-800/80 dark:bg-[#1a1a1d]/90 sm:p-8"
       >
         <div className="flex items-center gap-2.5">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-swiggy-orange text-white shadow-sm">
@@ -174,6 +175,6 @@ export function ForgotPasswordPage() {
           </Link>
         </div>
       </motion.div>
-    </div>
+    </AuthBackdrop>
   );
 }

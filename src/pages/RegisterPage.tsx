@@ -190,7 +190,7 @@ export function RegisterPage() {
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        className="relative w-full max-w-2xl overflow-hidden rounded-3xl border border-gray-100 bg-white p-6 shadow-xl dark:border-gray-800 dark:bg-[#1a1a1d] sm:p-10"
+        className="relative w-full max-w-2xl overflow-hidden rounded-3xl border border-white/70 bg-white/90 p-6 shadow-2xl backdrop-blur-md dark:border-gray-800/80 dark:bg-[#1a1a1d]/90 sm:p-10"
       >
         <AnimatePresence>
           {successOverlay && (
