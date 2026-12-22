@@ -3,6 +3,7 @@ import { Award, ChevronDown, Compass, Loader2, Plus, Star } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { MenuItem } from '../types/campus';
 import { fetchSeniorRewards, recordFreshersGuideOrder } from '../services/apiService';
+import { FoodImage } from '../components/FoodImage';
 
 interface PlaylistSpot {
   name: string;
@@ -224,35 +225,61 @@ export function FreshersGuidePage() {
                 <div className="border-t border-gray-100 bg-gray-50/60 p-4 space-y-2.5 dark:border-gray-800 dark:bg-[#161618]">
                   {playlist.spots.map((spot) => {
                     const isAdding = orderingKey === `${playlist.id}-${spot.name}`;
+                    const matchedDish = menuItems.find(
+                      (m) => m.name.toLowerCase() === spot.name.toLowerCase()
+                    );
+                    const fallbackKey = spot.name.toLowerCase().includes('biryani')
+                      ? spot.isVeg
+                        ? 'veg-biryani'
+                        : 'chicken-biryani'
+                      : spot.name.toLowerCase().includes('coffee')
+                        ? 'filter-coffee'
+                        : spot.name.toLowerCase().includes('idli')
+                          ? 'idli'
+                          : spot.name.toLowerCase().includes('curd')
+                            ? 'curd-rice'
+                            : spot.name.toLowerCase().includes('rava')
+                              ? 'rava-dosa'
+                              : spot.name.toLowerCase().includes('plain')
+                                ? 'plain-dosa'
+                                : 'masala-dosa';
+
                     return (
                       <div
                         key={spot.name}
                         className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 dark:border-gray-800 dark:bg-[#1a1a1d]"
                       >
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border bg-white dark:bg-[#242428] ${
-                                spot.isVeg ? 'border-emerald-600' : 'border-red-600'
-                              }`}
-                              title={spot.isVeg ? 'Vegetarian' : 'Non-Vegetarian'}
-                            >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <FoodImage
+                            imageKey={matchedDish?.imageKey || fallbackKey}
+                            alt={spot.name}
+                            className="h-14 w-14 shrink-0 rounded-xl border border-gray-100 dark:border-zinc-800"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
                               <span
-                                className={`h-2 w-2 rounded-full ${
-                                  spot.isVeg ? 'bg-emerald-600' : 'bg-red-600'
+                                className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border bg-white dark:bg-[#242428] ${
+                                  spot.isVeg ? 'border-emerald-600' : 'border-red-600'
                                 }`}
-                              />
-                            </span>
-                            <p className="text-sm font-bold text-gray-900 dark:text-gray-100">
-                              {spot.name}{' '}
-                              <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                                • {spot.vendor}
+                                title={spot.isVeg ? 'Vegetarian' : 'Non-Vegetarian'}
+                              >
+                                <span
+                                  className={`h-2 w-2 rounded-full ${
+                                    spot.isVeg ? 'bg-emerald-600' : 'bg-red-600'
+                                  }`}
+                                />
                               </span>
+                              <p className="truncate text-sm font-bold text-gray-900 dark:text-gray-100">
+                                {spot.name}{' '}
+                                <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                                  • {spot.vendor}
+                                </span>
+                              </p>
+                            </div>
+                            <p className="mt-0.5 pl-6 text-xs text-gray-500 dark:text-gray-400">
+                              {spot.note}
                             </p>
                           </div>
-                          <p className="mt-0.5 pl-6 text-xs text-gray-500 dark:text-gray-400">
-                            {spot.note}
-                          </p>
                         </div>
                         <div className="flex items-center gap-3">
                           <span className="text-sm font-extrabold text-gray-900 dark:text-gray-100">

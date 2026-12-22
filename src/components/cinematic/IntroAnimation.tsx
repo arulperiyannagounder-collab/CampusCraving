@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Bike, SkipForward, UtensilsCrossed } from 'lucide-react';
+import { Bike, UtensilsCrossed } from 'lucide-react';
 import { DeliveryBiker, RestaurantBuilding } from './DeliveryAssets';
 
 interface IntroAnimationProps {
@@ -59,8 +59,7 @@ export function IntroAnimation({ onComplete }: IntroAnimationProps) {
           onClick={onComplete}
           className="inline-flex items-center gap-1.5 rounded-full border border-[#3D2616]/15 bg-white/85 px-4 py-2 text-xs font-bold text-[#3D2616] shadow-sm backdrop-blur-md transition hover:bg-swiggy-orange hover:text-white hover:border-swiggy-orange"
         >
-          Skip Intro
-          <SkipForward className="h-3.5 w-3.5" />
+          Skip →
         </button>
       </div>
 
