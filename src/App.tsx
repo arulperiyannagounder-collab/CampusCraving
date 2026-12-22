@@ -1,7 +1,10 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AnimatePresence } from 'framer-motion';
 import { AppProvider, useApp } from './context/AppContext';
 import { Layout } from './components/Layout';
+import { IntroAnimation } from './components/cinematic/IntroAnimation';
+import { LoginSuccessAnimation } from './components/cinematic/LoginSuccessAnimation';
 import { AuthCallbackPage } from './pages/AuthCallbackPage';
 import { LoginPage } from './pages/LoginPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
@@ -51,8 +54,33 @@ function PublicRoute({ children }: { children: React.ReactNode }) {
 }
 
 function AppRoutes() {
+  const {
+    experienceState,
+    completeIntro,
+    completeLoginAnimation,
+    currentUser,
+    isAuthenticated,
+  } = useApp();
+
   return (
-    <Routes>
+    <>
+      <AnimatePresence mode="wait">
+        {experienceState === 'INTRO_ANIMATION' && !isAuthenticated && (
+          <IntroAnimation key="intro" onComplete={completeIntro} />
+        )}
+
+        {experienceState === 'LOGIN_SUCCESS_ANIMATION' && currentUser && (
+          <LoginSuccessAnimation
+            key="login-success"
+            studentName={currentUser.name}
+            hostelBlock={currentUser.hostelBlock}
+            onComplete={completeLoginAnimation}
+          />
+        )}
+      </AnimatePresence>
+
+      {experienceState !== 'LOGIN_SUCCESS_ANIMATION' && (
+        <Routes>
           <Route
             path="/login"
             element={
@@ -209,6 +237,8 @@ function AppRoutes() {
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+      )}
+    </>
   );
 }
 

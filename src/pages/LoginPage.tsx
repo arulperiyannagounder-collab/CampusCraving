@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertCircle,
   Bike,
@@ -20,7 +20,9 @@ import { AUTH_ERRORS } from '../services/authService';
 import { FoodPreference } from '../types/campus';
 import { GoogleAuthButton } from '../components/GoogleAuthButton';
 import { AuthBackdrop } from '../components/AuthBackdrop';
-import { DeliveryBiker } from '../components/cinematic/DeliveryAssets';
+import { DeliveryBiker, RestaurantBuilding } from '../components/cinematic/DeliveryAssets';
+
+type StoryScene = 'STREET_INTRO' | 'RESTAURANT_ARRIVAL' | 'OUT_FOR_DELIVERY';
 
 export function LoginPage() {
   const {
@@ -48,6 +50,33 @@ export function LoginPage() {
   const [optRoomNumber, setOptRoomNumber] = useState('');
   const [optFoodPreference, setOptFoodPreference] = useState<FoodPreference | undefined>(undefined);
   const [loading, setLoading] = useState(false);
+  const [storyScene, setStoryScene] = useState<StoryScene>('STREET_INTRO');
+  const [bagCollected, setBagCollected] = useState(false);
+
+  // 11-second looping delivery story sequence on the left side of /login
+  useEffect(() => {
+    let t1: number;
+    let t2: number;
+    let t3: number;
+    let t4: number;
+
+    const runCycle = () => {
+      setStoryScene('STREET_INTRO');
+      setBagCollected(false);
+      t1 = window.setTimeout(() => setStoryScene('RESTAURANT_ARRIVAL'), 3200);
+      t2 = window.setTimeout(() => setBagCollected(true), 5600);
+      t3 = window.setTimeout(() => setStoryScene('OUT_FOR_DELIVERY'), 7400);
+      t4 = window.setTimeout(runCycle, 11000);
+    };
+
+    runCycle();
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.clearTimeout(t3);
+      window.clearTimeout(t4);
+    };
+  }, []);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [verifyingId, setVerifyingId] = useState(false);
   const [error, setError] = useState('');
@@ -174,7 +203,7 @@ export function LoginPage() {
         transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
         className="grid w-full max-w-5xl overflow-hidden rounded-3xl border border-[#E5E7EB] bg-white shadow-sm dark:border-gray-800 dark:bg-[#1a1a1d] lg:grid-cols-2"
       >
-        {/* Left: Clean Delivery Story Showcase (Slide & Fade only, no sparkles/confetti/glow) */}
+        {/* Left: 11-Second Multi-Scene Delivery Story Animation */}
         <div className="hidden flex-col justify-between border-r border-[#E5E7EB] bg-[#F9FAFB] p-8 dark:border-gray-800 dark:bg-[#141417] lg:flex">
           <div className="flex items-center justify-between">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FC8019]/25 bg-[#FFF3E8] px-3 py-1 text-xs font-bold text-[#FC8019] dark:bg-[#FC8019]/15">
@@ -183,21 +212,132 @@ export function LoginPage() {
             </span>
           </div>
 
-          <div className="my-6 space-y-6">
-            {/* Smooth Delivery Rider Track */}
-            <div className="relative overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white px-6 pt-6 pb-4 dark:border-gray-800 dark:bg-[#1a1a1d]">
+          <div className="my-5 space-y-5">
+            {/* Full Multi-Scene Animated Stage */}
+            <div className="relative h-64 w-full overflow-hidden rounded-2xl border border-[#E5E7EB] bg-gradient-to-b from-[#FFF3E8] via-[#FFE4C9] to-[#FBD6B3] dark:border-gray-800 dark:from-[#1f1712] dark:via-[#261b14] dark:to-[#2d1f16]">
+              {/* Warm Morning Sun */}
+              <div className="absolute right-6 top-5 h-16 w-16 rounded-full bg-gradient-to-br from-[#FFF9E6] to-[#FC8019]/40" />
+
+              {/* Drifting Clouds */}
               <motion.div
-                initial={{ x: -30, opacity: 0 }}
-                animate={{ x: 0, opacity: 1 }}
-                transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-                className="mx-auto w-44"
+                animate={{ x: [-16, 24] }}
+                transition={{ duration: 8, repeat: Infinity, repeatType: 'reverse', ease: 'easeInOut' }}
+                className="absolute left-6 top-7 h-5 w-16 rounded-full bg-white/70 dark:bg-white/10"
+              />
+              <motion.div
+                animate={{ x: [20, -20] }}
+                transition={{ duration: 10, repeat: Infinity, repeatType: 'reverse', ease: 'easeInOut' }}
+                className="absolute right-24 top-12 h-4 w-14 rounded-full bg-white/55 dark:bg-white/10"
+              />
+
+              {/* City / Campus Skyline */}
+              <motion.div
+                animate={
+                  storyScene === 'STREET_INTRO'
+                    ? { x: [0, -35] }
+                    : storyScene === 'RESTAURANT_ARRIVAL'
+                    ? { x: -45 }
+                    : { x: -80 }
+                }
+                transition={{ duration: 2.4, ease: 'easeOut' }}
+                className="absolute bottom-[25%] left-0 right-0 flex items-end gap-4 px-4 opacity-30"
               >
-                <DeliveryBiker isMoving={true} hasBag={true} />
+                {[44, 64, 38, 72, 52, 60, 42, 68, 48].map((h, i) => (
+                  <div
+                    key={i}
+                    style={{ height: `${h}px` }}
+                    className="w-9 shrink-0 rounded-t-lg bg-[#D98245]"
+                  />
+                ))}
               </motion.div>
-              <div className="mt-2 h-1 w-full rounded-full bg-[#E5E7EB] dark:bg-gray-800" />
+
+              {/* Road & Curb */}
+              <div className="absolute bottom-0 left-0 right-0 h-[25%] bg-[#3D2616] dark:bg-[#16100c]">
+                <div className="h-2 w-full bg-[#E69A5C] dark:bg-[#8f552a]" />
+                <motion.div
+                  animate={
+                    storyScene === 'RESTAURANT_ARRIVAL' && !bagCollected
+                      ? { x: -60 }
+                      : { x: [0, -120] }
+                  }
+                  transition={{ duration: 2.5, ease: 'linear' }}
+                  className="mt-5 flex gap-6 px-3"
+                >
+                  {Array.from({ length: 12 }).map((_, i) => (
+                    <div key={i} className="h-1.5 w-8 shrink-0 rounded-full bg-[#FFF3E8]/55" />
+                  ))}
+                </motion.div>
+              </div>
+
+              {/* Restaurant Building */}
+              <motion.div
+                initial={{ x: 180, opacity: 0 }}
+                animate={
+                  storyScene === 'STREET_INTRO'
+                    ? { x: 180, opacity: 0 }
+                    : storyScene === 'RESTAURANT_ARRIVAL'
+                    ? { x: 0, opacity: 1 }
+                    : { x: -240, opacity: 0 }
+                }
+                transition={{ duration: 1.0, ease: [0.22, 1, 0.36, 1] }}
+                className="absolute bottom-[23%] right-4 z-10 w-36"
+              >
+                <RestaurantBuilding
+                  staffHandingOver={storyScene === 'RESTAURANT_ARRIVAL'}
+                  bagCollected={bagCollected}
+                />
+              </motion.div>
+
+              {/* Delivery Biker */}
+              <motion.div
+                key={storyScene === 'STREET_INTRO' ? 'biker-start' : 'biker-move'}
+                initial={storyScene === 'STREET_INTRO' ? { x: -120 } : undefined}
+                animate={
+                  storyScene === 'STREET_INTRO'
+                    ? { x: 48 }
+                    : storyScene === 'RESTAURANT_ARRIVAL'
+                    ? { x: 86 }
+                    : { x: 460 }
+                }
+                transition={{ duration: 2.1, ease: [0.22, 1, 0.36, 1] }}
+                className="absolute bottom-[16%] left-0 z-20 w-32"
+              >
+                <DeliveryBiker
+                  isMoving={storyScene !== 'RESTAURANT_ARRIVAL'}
+                  braking={storyScene === 'RESTAURANT_ARRIVAL' && !bagCollected}
+                  hasBag={bagCollected}
+                />
+              </motion.div>
+
+              {/* Live Story Caption Pill */}
+              <div className="absolute inset-x-3 bottom-2 z-30 flex justify-center">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={storyScene + String(bagCollected)}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.25 }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold text-[#3D2616] shadow-sm"
+                  >
+                    <Bike className="h-3.5 w-3.5 text-[#FC8019]" />
+                    <span>
+                      {storyScene === 'STREET_INTRO' && 'Morning 6:45 AM • Rider rolling out'}
+                      {storyScene === 'RESTAURANT_ARRIVAL' &&
+                        !bagCollected &&
+                        'Arriving at Tiffin Express • Packing fresh'}
+                      {storyScene === 'RESTAURANT_ARRIVAL' &&
+                        bagCollected &&
+                        'Idli, Dosa & Filter Coffee collected!'}
+                      {storyScene === 'OUT_FOR_DELIVERY' &&
+                        'Heading straight to your hostel drop bay'}
+                    </span>
+                  </motion.div>
+                </AnimatePresence>
+              </div>
             </div>
 
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               <h2 className="text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-100">
                 Hot South Indian breakfast, delivered to your hostel.
               </h2>
@@ -205,27 +345,6 @@ export function LoginPage() {
                 Fresh idlis, crispy masala dosas, pongal, and filter coffee — order solo or
                 coordinate your hostel wing in one tap.
               </p>
-            </div>
-
-            <div className="space-y-2 text-xs font-medium text-gray-600 dark:text-gray-300">
-              <div className="flex items-center gap-2">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#FC8019] text-[11px] font-bold text-white">
-                  1
-                </span>
-                <span>Order solo or add friends by Student ID</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#FC8019] text-[11px] font-bold text-white">
-                  2
-                </span>
-                <span>Pay via UPI QR or split with Campus Wallet</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#FC8019] text-[11px] font-bold text-white">
-                  3
-                </span>
-                <span>Pick up hot at your hostel drop bay</span>
-              </div>
             </div>
           </div>
 
