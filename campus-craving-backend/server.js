@@ -378,5 +378,234 @@ app.delete('/api/mess-pass/skip', async (req, res) => {
   }
 });
 
+// --- SWIGGY PARENTWALLET (SUPABASE parent_wallets & care_box_orders) ---
+async function getOrCreateParentWallet(studentId) {
+  const sid = String(studentId || '').trim().toUpperCase();
+  const { data: existing, error: fetchErr } = await supabase
+    .from('parent_wallets')
+    .select('*')
+    .eq('student_id', sid)
+    .maybeSingle();
+
+  if (fetchErr) throw fetchErr;
+  if (existing) return existing;
+
+  const { data: created, error: createErr } = await supabase
+    .from('parent_wallets')
+    .insert([
+      {
+        student_id: sid,
+        monthly_allowance: 3000,
+        remaining_balance: 1285,
+        healthy_spent: 1120,
+        regular_spent: 640,
+        cashback_earned: 45,
+      },
+    ])
+    .select()
+    .single();
+
+  if (createErr) throw createErr;
+  return created;
+}
+
+app.get('/api/parent-wallet/:studentId', async (req, res) => {
+  try {
+    const sid = String(req.params.studentId || '').trim().toUpperCase();
+    const wallet = await getOrCreateParentWallet(sid);
+    const { data: careBoxes } = await supabase
+      .from('care_box_orders')
+      .select('*')
+      .eq('student_id', sid)
+      .order('created_at', { ascending: false });
+    res.json({ wallet, careBoxes: careBoxes || [] });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to fetch parent wallet' });
+  }
+});
+
+app.post('/api/parent-wallet/care-box', async (req, res) => {
+  const { student_id, box_type, price } = req.body || {};
+  const sid = String(student_id || '').trim().toUpperCase();
+  const boxPrice = Number(price || 0);
+
+  if (!sid || !box_type || boxPrice <= 0) {
+    return res.status(400).json({ error: 'student_id, box_type, and positive price are required' });
+  }
+
+  try {
+    const wallet = await getOrCreateParentWallet(sid);
+    const currentRemaining = Number(wallet.remaining_balance || 0);
+    if (currentRemaining < boxPrice) {
+      return res.status(400).json({ error: 'Insufficient ParentWallet balance' });
+    }
+
+    const { data: updatedWallet, error: updErr } = await supabase
+      .from('parent_wallets')
+      .update({
+        remaining_balance: currentRemaining - boxPrice,
+        healthy_spent: Number(wallet.healthy_spent || 0) + boxPrice,
+      })
+      .eq('student_id', sid)
+      .select()
+      .single();
+
+    if (updErr) return res.status(400).json({ error: updErr.message });
+
+    const { data: order, error: ordErr } = await supabase
+      .from('care_box_orders')
+      .insert([{ student_id: sid, box_type: String(box_type), price: boxPrice }])
+      .select()
+      .single();
+
+    if (ordErr) return res.status(400).json({ error: ordErr.message });
+
+    const { data: careBoxes } = await supabase
+      .from('care_box_orders')
+      .select('*')
+      .eq('student_id', sid)
+      .order('created_at', { ascending: false });
+
+    res.status(201).json({ wallet: updatedWallet, order, careBoxes: careBoxes || [] });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to order care box' });
+  }
+});
+
+// --- SWIGGY MESSRESCUE (SUPABASE rescue_bags & rescue_reservations) ---
+app.get('/api/mess-rescue/bags', async (req, res) => {
+  try {
+    const { data, error } = await supabase.from('rescue_bags').select('*');
+    if (error) return res.status(500).json({ error: error.message });
+    res.json(data || []);
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to fetch rescue bags' });
+  }
+});
+
+app.get('/api/mess-rescue/reservations/:studentId', async (req, res) => {
+  try {
+    const sid = String(req.params.studentId || '').trim().toUpperCase();
+    const { data, error } = await supabase
+      .from('rescue_reservations')
+      .select('*')
+      .eq('student_id', sid)
+      .order('created_at', { ascending: false });
+    if (error) return res.status(500).json({ error: error.message });
+    res.json(data || []);
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to fetch reservations' });
+  }
+});
+
+app.post('/api/mess-rescue/reserve', async (req, res) => {
+  const { student_id, bag_id, drop_point } = req.body || {};
+  const sid = String(student_id || '').trim().toUpperCase();
+
+  if (!sid || !bag_id || !drop_point) {
+    return res.status(400).json({ error: 'student_id, bag_id, and drop_point are required' });
+  }
+
+  try {
+    const { data: bag, error: bagErr } = await supabase
+      .from('rescue_bags')
+      .select('*')
+      .eq('id', bag_id)
+      .single();
+
+    if (bagErr || !bag) {
+      return res.status(404).json({ error: 'Rescue bag not found' });
+    }
+    if (Number(bag.remaining_count || 0) <= 0) {
+      return res.status(400).json({ error: 'This rescue bag is sold out tonight' });
+    }
+
+    const { data: updatedBag, error: decErr } = await supabase
+      .from('rescue_bags')
+      .update({ remaining_count: Number(bag.remaining_count) - 1 })
+      .eq('id', bag_id)
+      .gt('remaining_count', 0)
+      .select()
+      .single();
+
+    if (decErr || !updatedBag) {
+      return res.status(400).json({ error: decErr?.message || 'Could not reserve rescue bag' });
+    }
+
+    const confirmationCode = `RES-${Math.floor(1000 + Math.random() * 9000)}`;
+    const { data: reservation, error: resErr } = await supabase
+      .from('rescue_reservations')
+      .insert([
+        {
+          student_id: sid,
+          bag_id,
+          bag_title: bag.title || bag.name || 'Rescue Grab Bag',
+          drop_point: String(drop_point),
+          price: Number(bag.rescue_price ?? bag.discounted_price ?? bag.price ?? 99),
+          reservation_code: confirmationCode,
+        },
+      ])
+      .select()
+      .single();
+
+    if (resErr) return res.status(400).json({ error: resErr.message });
+
+    res.status(201).json({ bag: updatedBag, reservation, confirmationCode });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to reserve rescue bag' });
+  }
+});
+
+// --- SWIGGY FRESHERSGUIDE (SUPABASE senior_rewards) ---
+async function getSeniorRewardsTotal() {
+  const { data, error } = await supabase.from('senior_rewards').select('reward_amount');
+  if (error) throw error;
+  const rows = data || [];
+  const totalRewards = rows.reduce((sum, r) => sum + Number(r.reward_amount || 0), 0);
+  return { totalRewards, count: rows.length };
+}
+
+app.get('/api/freshers-guide/rewards', async (req, res) => {
+  try {
+    const summary = await getSeniorRewardsTotal();
+    res.json(summary);
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to fetch senior rewards' });
+  }
+});
+
+app.post('/api/freshers-guide/order', async (req, res) => {
+  const { playlist_id, curator_name, item_name, ordered_by_student_id } = req.body || {};
+  const sid = String(ordered_by_student_id || '').trim().toUpperCase();
+
+  if (!playlist_id || !curator_name || !item_name || !sid) {
+    return res.status(400).json({
+      error: 'playlist_id, curator_name, item_name, and ordered_by_student_id are required',
+    });
+  }
+
+  try {
+    const { data: reward, error: insErr } = await supabase
+      .from('senior_rewards')
+      .insert([
+        {
+          playlist_id: String(playlist_id),
+          curator_name: String(curator_name),
+          item_name: String(item_name),
+          ordered_by_student_id: sid,
+          reward_amount: 10,
+        },
+      ])
+      .select()
+      .single();
+
+    if (insErr) return res.status(400).json({ error: insErr.message });
+    const summary = await getSeniorRewardsTotal();
+    res.status(201).json({ reward, ...summary });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to record playlist order reward' });
+  }
+});
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log('Server running on http://localhost:' + PORT));

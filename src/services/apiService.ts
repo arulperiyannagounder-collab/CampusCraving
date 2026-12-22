@@ -363,3 +363,143 @@ export async function undoMessMealSkipInApi(payload: {
   }
   return (await res.json()) as MessPassSummaryResponse;
 }
+
+// === PARENTWALLET ===
+export interface BackendParentWalletRow {
+  student_id: string;
+  monthly_allowance: number;
+  remaining_balance: number;
+  healthy_spent: number;
+  regular_spent: number;
+  cashback_earned: number;
+}
+
+export interface BackendCareBoxOrder {
+  id?: string;
+  student_id: string;
+  box_type: string;
+  price: number;
+  created_at?: string;
+}
+
+export interface ParentWalletResponse {
+  wallet: BackendParentWalletRow;
+  careBoxes: BackendCareBoxOrder[];
+}
+
+export async function fetchParentWallet(studentId: string): Promise<ParentWalletResponse> {
+  const res = await fetch(`${API_BASE}/api/parent-wallet/${encodeURIComponent(studentId)}`);
+  if (!res.ok) throw new Error('Failed to fetch parent wallet');
+  return (await res.json()) as ParentWalletResponse;
+}
+
+export async function orderCareBoxInApi(payload: {
+  student_id: string;
+  box_type: string;
+  price: number;
+}): Promise<ParentWalletResponse> {
+  const res = await fetch(`${API_BASE}/api/parent-wallet/care-box`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error || 'Failed to send care box');
+  }
+  return (await res.json()) as ParentWalletResponse;
+}
+
+// === MESSRESCUE ===
+export interface BackendRescueBagRow {
+  id: string;
+  title?: string;
+  name?: string;
+  vendor?: string;
+  rescue_price?: number;
+  discounted_price?: number;
+  price?: number;
+  original_worth?: number;
+  remaining_count: number;
+  contents_hint?: string;
+  hint?: string;
+  image_key?: string;
+}
+
+export interface BackendRescueReservation {
+  id?: string;
+  student_id: string;
+  bag_id: string;
+  bag_title: string;
+  drop_point: string;
+  price: number;
+  reservation_code: string;
+  created_at?: string;
+}
+
+export async function fetchRescueBags(): Promise<BackendRescueBagRow[]> {
+  const res = await fetch(`${API_BASE}/api/mess-rescue/bags`);
+  if (!res.ok) throw new Error('Failed to fetch rescue bags');
+  return (await res.json()) as BackendRescueBagRow[];
+}
+
+export async function fetchRescueReservations(
+  studentId: string
+): Promise<BackendRescueReservation[]> {
+  const res = await fetch(
+    `${API_BASE}/api/mess-rescue/reservations/${encodeURIComponent(studentId)}`
+  );
+  if (!res.ok) throw new Error('Failed to fetch rescue reservations');
+  return (await res.json()) as BackendRescueReservation[];
+}
+
+export async function reserveRescueBagInApi(payload: {
+  student_id: string;
+  bag_id: string;
+  drop_point: string;
+}): Promise<{
+  bag: BackendRescueBagRow;
+  reservation: BackendRescueReservation;
+  confirmationCode: string;
+}> {
+  const res = await fetch(`${API_BASE}/api/mess-rescue/reserve`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error || 'Failed to reserve rescue bag');
+  }
+  return await res.json();
+}
+
+// === FRESHERSGUIDE ===
+export interface SeniorRewardsResponse {
+  totalRewards: number;
+  count: number;
+}
+
+export async function fetchSeniorRewards(): Promise<SeniorRewardsResponse> {
+  const res = await fetch(`${API_BASE}/api/freshers-guide/rewards`);
+  if (!res.ok) throw new Error('Failed to fetch senior rewards');
+  return (await res.json()) as SeniorRewardsResponse;
+}
+
+export async function recordFreshersGuideOrder(payload: {
+  playlist_id: string;
+  curator_name: string;
+  item_name: string;
+  ordered_by_student_id: string;
+}): Promise<SeniorRewardsResponse> {
+  const res = await fetch(`${API_BASE}/api/freshers-guide/order`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error || 'Failed to record playlist order');
+  }
+  return (await res.json()) as SeniorRewardsResponse;
+}

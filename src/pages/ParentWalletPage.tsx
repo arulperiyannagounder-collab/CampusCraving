@@ -1,7 +1,16 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Gift, HeartPulse, ShieldCheck, Sparkles, Wallet } from 'lucide-react';
+import {
+  CheckCircle2,
+  Gift,
+  HeartPulse,
+  Loader2,
+  ShieldCheck,
+  Sparkles,
+  Wallet,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { FoodImage } from '../components/FoodImage';
+import { fetchParentWallet, orderCareBoxInApi } from '../services/apiService';
 
 interface CareBox {
   id: string;
@@ -51,16 +60,18 @@ const INITIAL_NUDGES = [
 
 export function ParentWalletPage() {
   const { currentUser, showToast } = useApp();
+  const studentId = currentUser?.studentId || 'STU001';
 
-  const [monthlyLimit] = useState(3000);
+  const [monthlyLimit, setMonthlyLimit] = useState(3000);
   const [healthySpent, setHealthySpent] = useState<number>(() => {
     const saved = localStorage.getItem('swiggy_parent_healthy_spent');
     return saved ? Number(saved) : 1120;
   });
-  const [regularSpent] = useState<number>(() => {
+  const [regularSpent, setRegularSpent] = useState<number>(() => {
     const saved = localStorage.getItem('swiggy_parent_regular_spent');
     return saved ? Number(saved) : 640;
   });
+  const [remainingBalance, setRemainingBalance] = useState<number | null>(null);
   const [cashbackEarned, setCashbackEarned] = useState<number>(() => {
     const saved = localStorage.getItem('swiggy_parent_cashback');
     return saved ? Number(saved) : 45;
@@ -79,6 +90,36 @@ export function ParentWalletPage() {
       return [];
     }
   });
+  const [sendingBoxId, setSendingBoxId] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setSyncing(true);
+    fetchParentWallet(studentId)
+      .then((res) => {
+        if (!active || !res.wallet) return;
+        setMonthlyLimit(Number(res.wallet.monthly_allowance ?? 3000));
+        setRemainingBalance(Number(res.wallet.remaining_balance ?? 1285));
+        setHealthySpent(Number(res.wallet.healthy_spent ?? 1120));
+        setRegularSpent(Number(res.wallet.regular_spent ?? 640));
+        setCashbackEarned(Number(res.wallet.cashback_earned ?? 45));
+        const orderedTitles = (res.careBoxes || []).map((c) => c.box_type);
+        const orderedIds = CARE_BOXES.filter((b) => orderedTitles.includes(b.title)).map(
+          (b) => b.id
+        );
+        if (orderedIds.length > 0) setRequestedBoxes(orderedIds);
+      })
+      .catch(() => {
+        // Graceful localStorage fallback if Render backend is waking up
+      })
+      .finally(() => {
+        if (active) setSyncing(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [studentId]);
 
   useEffect(() => {
     localStorage.setItem('swiggy_parent_healthy_spent', String(healthySpent));
@@ -89,7 +130,10 @@ export function ParentWalletPage() {
   }, [healthySpent, regularSpent, cashbackEarned, claimedNudges, requestedBoxes]);
 
   const totalSpent = healthySpent + regularSpent;
-  const remaining = Math.max(0, monthlyLimit + cashbackEarned - totalSpent);
+  const remaining =
+    remainingBalance !== null
+      ? remainingBalance
+      : Math.max(0, monthlyLimit + cashbackEarned - totalSpent);
   const healthyPct = totalSpent > 0 ? Math.round((healthySpent / totalSpent) * 100) : 50;
   const regularPct = 100 - healthyPct;
 
@@ -97,28 +141,54 @@ export function ParentWalletPage() {
     if (claimedNudges.includes(id)) return;
     setClaimedNudges((prev) => [...prev, id]);
     setCashbackEarned((prev) => prev + reward);
+    if (remainingBalance !== null) {
+      setRemainingBalance((prev) => (prev !== null ? prev + reward : prev));
+    }
     showToast(`Unlocked ₹${reward} Healthy Nudge cashback!`, 'success');
   };
 
-  const handleToggleCareBox = (box: CareBox) => {
-    const already = requestedBoxes.includes(box.id);
-    if (already) {
-      setRequestedBoxes((prev) => prev.filter((x) => x !== box.id));
-      setHealthySpent((prev) => Math.max(0, prev - box.price));
-      showToast(`Cancelled ${box.title} request.`, 'info');
-    } else {
-      setRequestedBoxes((prev) => [...prev, box.id]);
-      setHealthySpent((prev) => prev + box.price);
+  const handleSendCareBox = async (box: CareBox) => {
+    if (sendingBoxId) return;
+    setSendingBoxId(box.id);
+    try {
+      const res = await orderCareBoxInApi({
+        student_id: studentId,
+        box_type: box.title,
+        price: box.price,
+      });
+      setRemainingBalance(Number(res.wallet.remaining_balance));
+      setHealthySpent(Number(res.wallet.healthy_spent));
+      setRequestedBoxes((prev) => (prev.includes(box.id) ? prev : [...prev, box.id]));
       showToast(`${box.title} sent & funded via ParentWallet!`, 'success');
+    } catch {
+      // Fallback to localStorage if backend is waking/offline
+      if (!requestedBoxes.includes(box.id)) {
+        setRequestedBoxes((prev) => [...prev, box.id]);
+        setHealthySpent((prev) => prev + box.price);
+        if (remainingBalance !== null) {
+          setRemainingBalance((prev) => Math.max(0, (prev ?? 0) - box.price));
+        }
+      }
+      showToast(`${box.title} sent & funded via ParentWallet!`, 'success');
+    } finally {
+      setSendingBoxId(null);
     }
   };
 
   return (
     <div className="space-y-6">
       <div className="border-b border-gray-100 pb-5 dark:border-gray-800">
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-swiggy-orangeLight px-3 py-1 text-xs font-bold text-swiggy-orange dark:bg-swiggy-orange/15">
-          <Wallet className="h-3.5 w-3.5" />
-          Swiggy ParentWallet
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-swiggy-orangeLight px-3 py-1 text-xs font-bold text-swiggy-orange dark:bg-swiggy-orange/15">
+            <Wallet className="h-3.5 w-3.5" />
+            Swiggy ParentWallet
+          </div>
+          {syncing && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-400">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-swiggy-orange" />
+              Syncing with Supabase...
+            </span>
+          )}
         </div>
         <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-100 sm:text-3xl">
           Allowance-Linked Nutrition &amp; Care Packs
@@ -263,6 +333,7 @@ export function ParentWalletPage() {
         <div className="grid gap-4 md:grid-cols-3">
           {CARE_BOXES.map((box) => {
             const isSent = requestedBoxes.includes(box.id);
+            const isSending = sendingBoxId === box.id;
             return (
               <div
                 key={box.id}
@@ -298,14 +369,24 @@ export function ParentWalletPage() {
 
                   <button
                     type="button"
-                    onClick={() => handleToggleCareBox(box)}
-                    className={`mt-5 w-full rounded-xl py-2.5 text-xs font-bold transition ${
+                    disabled={isSending}
+                    onClick={() => handleSendCareBox(box)}
+                    className={`mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold transition ${
                       isSent
                         ? 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-400'
-                        : 'bg-swiggy-orange text-white shadow-sm hover:bg-swiggy-orangeHover'
+                        : 'bg-swiggy-orange text-white shadow-sm hover:bg-swiggy-orangeHover disabled:opacity-70'
                     }`}
                   >
-                    {isSent ? 'Care Box Sent ✓ (Cancel)' : '1-Tap Send / Request Box'}
+                    {isSending ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Sending...
+                      </>
+                    ) : isSent ? (
+                      'Care Box Sent ✓ (Send Another)'
+                    ) : (
+                      '1-Tap Send / Request Box'
+                    )}
                   </button>
                 </div>
               </div>

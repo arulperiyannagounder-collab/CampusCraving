@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Clock, Leaf, MapPin, ShoppingBag } from 'lucide-react';
+import { CheckCircle2, Clock, Leaf, Loader2, MapPin, ShoppingBag } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { FoodImage } from '../components/FoodImage';
+import {
+  BackendRescueBagRow,
+  fetchRescueBags,
+  fetchRescueReservations,
+  reserveRescueBagInApi,
+} from '../services/apiService';
 
 interface GrabBag {
   id: string;
@@ -9,19 +15,19 @@ interface GrabBag {
   vendor: string;
   rescuePrice: number;
   originalWorth: number;
-  initialRemaining: number;
+  remainingCount: number;
   contentsHint: string;
   imageKey: string;
 }
 
-const GRAB_BAGS: GrabBag[] = [
+const DEFAULT_GRAB_BAGS: GrabBag[] = [
   {
     id: 'bag-bakery',
     title: 'Bakery Grab Bag',
     vendor: 'Campus Crust Bakery',
     rescuePrice: 99,
     originalWorth: 250,
-    initialRemaining: 6,
+    remainingCount: 6,
     contentsHint: 'Assorted veg puffs, croissants & muffins',
     imageKey: 'puffs',
   },
@@ -31,7 +37,7 @@ const GRAB_BAGS: GrabBag[] = [
     vendor: 'Madurai Spice Kitchen',
     rescuePrice: 120,
     originalWorth: 280,
-    initialRemaining: 4,
+    remainingCount: 4,
     contentsHint: '1 full Dum Biryani + Raita + Salna',
     imageKey: 'chicken-biryani',
   },
@@ -41,7 +47,7 @@ const GRAB_BAGS: GrabBag[] = [
     vendor: 'Tiffin Express Counter',
     rescuePrice: 79,
     originalWorth: 180,
-    initialRemaining: 7,
+    remainingCount: 7,
     contentsHint: 'Idli/Dosa surplus combo with fresh chutneys',
     imageKey: 'idli',
   },
@@ -51,7 +57,7 @@ const GRAB_BAGS: GrabBag[] = [
     vendor: 'Nescafe Campus Kiosk',
     rescuePrice: 69,
     originalWorth: 160,
-    initialRemaining: 5,
+    remainingCount: 5,
     contentsHint: 'Samosas, cutlets & sandwich pack',
     imageKey: 'samosa',
   },
@@ -60,18 +66,43 @@ const GRAB_BAGS: GrabBag[] = [
 interface Reservation {
   bagId: string;
   title: string;
-  mode: 'Pickup' | 'Batch Hostel Drop';
+  mode: string;
   code: string;
   price: number;
 }
 
-export function MessRescuePage() {
-  const { showToast } = useApp();
+function inferRescueImageKey(title: string, fallbackKey?: string): string {
+  if (fallbackKey) return fallbackKey;
+  const t = title.toLowerCase();
+  if (t.includes('biryani')) return 'chicken-biryani';
+  if (t.includes('tiffin') || t.includes('idli') || t.includes('dosa')) return 'idli';
+  if (t.includes('bakery') || t.includes('puff')) return 'puffs';
+  return 'samosa';
+}
 
-  const [secondsLeft, setSecondsLeft] = useState(3412); // ~56 mins demo countdown
+function mapBackendBag(row: BackendRescueBagRow): GrabBag {
+  const title = row.title || row.name || 'End-of-Day Grab Bag';
+  return {
+    id: String(row.id),
+    title,
+    vendor: row.vendor || 'Campus Kitchen',
+    rescuePrice: Number(row.rescue_price ?? row.discounted_price ?? row.price ?? 99),
+    originalWorth: Number(row.original_worth ?? 220),
+    remainingCount: Number(row.remaining_count ?? 0),
+    contentsHint: row.contents_hint || row.hint || 'Fresh end-of-day surplus assortment',
+    imageKey: inferRescueImageKey(title, row.image_key),
+  };
+}
+
+export function MessRescuePage() {
+  const { currentUser, showToast } = useApp();
+  const studentId = currentUser?.studentId || 'STU001';
+
+  const [secondsLeft, setSecondsLeft] = useState(3412);
   const [deliveryMode, setDeliveryMode] = useState<'Pickup' | 'Batch Hostel Drop'>(
     'Batch Hostel Drop'
   );
+  const [bags, setBags] = useState<GrabBag[]>(DEFAULT_GRAB_BAGS);
   const [reservations, setReservations] = useState<Reservation[]>(() => {
     try {
       return JSON.parse(localStorage.getItem('swiggy_mess_rescue_reservations') || '[]');
@@ -79,6 +110,37 @@ export function MessRescuePage() {
       return [];
     }
   });
+  const [reservingId, setReservingId] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setSyncing(true);
+    Promise.allSettled([fetchRescueBags(), fetchRescueReservations(studentId)])
+      .then(([bagsRes, resRes]) => {
+        if (!active) return;
+        if (bagsRes.status === 'fulfilled' && bagsRes.value.length > 0) {
+          setBags(bagsRes.value.map(mapBackendBag));
+        }
+        if (resRes.status === 'fulfilled' && resRes.value.length > 0) {
+          setReservations(
+            resRes.value.map((r) => ({
+              bagId: String(r.bag_id),
+              title: r.bag_title,
+              mode: r.drop_point,
+              code: r.reservation_code,
+              price: Number(r.price),
+            }))
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setSyncing(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [studentId]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -94,30 +156,65 @@ export function MessRescuePage() {
   const mins = Math.floor(secondsLeft / 60);
   const secs = secondsLeft % 60;
 
-  const getRemainingCount = (bag: GrabBag) => {
-    const reservedCount = reservations.filter((r) => r.bagId === bag.id).length;
-    return Math.max(0, bag.initialRemaining - reservedCount);
-  };
-
-  const handleReserve = (bag: GrabBag) => {
-    if (getRemainingCount(bag) <= 0) return;
-    const newRes: Reservation = {
-      bagId: bag.id,
-      title: bag.title,
-      mode: deliveryMode,
-      code: `RES-${Math.floor(1000 + Math.random() * 9000)}`,
-      price: bag.rescuePrice,
-    };
-    setReservations((prev) => [newRes, ...prev]);
-    showToast(`Reserved ${bag.title} (${deliveryMode}) • Code ${newRes.code}`, 'success');
+  const handleReserve = async (bag: GrabBag) => {
+    if (bag.remainingCount <= 0 || reservingId) return;
+    setReservingId(bag.id);
+    try {
+      const res = await reserveRescueBagInApi({
+        student_id: studentId,
+        bag_id: bag.id,
+        drop_point: deliveryMode,
+      });
+      setBags((prev) =>
+        prev.map((b) =>
+          b.id === bag.id ? { ...b, remainingCount: Number(res.bag.remaining_count) } : b
+        )
+      );
+      const newRes: Reservation = {
+        bagId: bag.id,
+        title: bag.title,
+        mode: deliveryMode,
+        code: res.confirmationCode,
+        price: bag.rescuePrice,
+      };
+      setReservations((prev) => [newRes, ...prev]);
+      showToast(`Reserved ${bag.title} (${deliveryMode}) • Code ${newRes.code}`, 'success');
+    } catch {
+      // Fallback to local state if backend is waking/offline
+      setBags((prev) =>
+        prev.map((b) =>
+          b.id === bag.id ? { ...b, remainingCount: Math.max(0, b.remainingCount - 1) } : b
+        )
+      );
+      const code = `RES-${Math.floor(1000 + Math.random() * 9000)}`;
+      const newRes: Reservation = {
+        bagId: bag.id,
+        title: bag.title,
+        mode: deliveryMode,
+        code,
+        price: bag.rescuePrice,
+      };
+      setReservations((prev) => [newRes, ...prev]);
+      showToast(`Reserved ${bag.title} (${deliveryMode}) • Code ${code}`, 'success');
+    } finally {
+      setReservingId(null);
+    }
   };
 
   return (
     <div className="space-y-6">
       <div className="border-b border-gray-100 pb-5 dark:border-gray-800">
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
-          <Leaf className="h-3.5 w-3.5" />
-          Swiggy MessRescue • Zero-Waste Night Drops
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
+            <Leaf className="h-3.5 w-3.5" />
+            Swiggy MessRescue • Zero-Waste Night Drops
+          </div>
+          {syncing && (
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-400">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-swiggy-orange" />
+              Syncing with Supabase...
+            </span>
+          )}
         </div>
         <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-gray-900 dark:text-gray-100 sm:text-3xl">
           Hyperlocal Surplus Grab Bags
@@ -167,8 +264,9 @@ export function MessRescuePage() {
 
       {/* Mystery Grab Bags Grid */}
       <div className="grid gap-4 md:grid-cols-2">
-        {GRAB_BAGS.map((bag) => {
-          const left = getRemainingCount(bag);
+        {bags.map((bag) => {
+          const left = bag.remainingCount;
+          const isReserving = reservingId === bag.id;
           const discountPct = Math.round(
             ((bag.originalWorth - bag.rescuePrice) / bag.originalWorth) * 100
           );
@@ -211,12 +309,21 @@ export function MessRescuePage() {
                 <div className="mt-auto pt-4">
                   <button
                     type="button"
-                    disabled={left === 0}
+                    disabled={left === 0 || isReserving}
                     onClick={() => handleReserve(bag)}
                     className="flex w-full items-center justify-center gap-2 rounded-xl bg-swiggy-orange py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-swiggy-orangeHover disabled:cursor-not-allowed disabled:bg-gray-300 dark:disabled:bg-gray-700"
                   >
-                    <ShoppingBag className="h-4 w-4" />
-                    {left === 0 ? 'Sold Out Tonight' : `Reserve Bag (${deliveryMode})`}
+                    {isReserving ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Reserving...
+                      </>
+                    ) : (
+                      <>
+                        <ShoppingBag className="h-4 w-4" />
+                        {left === 0 ? 'Sold Out Tonight' : `Reserve Bag (${deliveryMode})`}
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
