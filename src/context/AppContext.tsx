@@ -46,11 +46,15 @@ import {
   BackendOrderRow,
   createFullOrderInApi,
   createPaymentInApi,
+  createSplitRequestInApi,
   createSubscriptionInApi,
   fetchAllOrdersFromApi,
   fetchFoodItemsFromApi,
+  fetchPendingSplitRequestsInApi,
+  fetchSplitRequestByIdInApi,
   fetchSubscriptionsFromApi,
   fetchUserOrdersFromApi,
+  respondToSplitRequestInApi,
   updateOrderMemberApprovalInApi,
   updateOrderStatusInApi,
 } from '../services/apiService';
@@ -244,6 +248,7 @@ interface AppContextValue {
   ) => Promise<{ ok: boolean; message: string }>;
   removeDeclinedSplitMember: (splitId: string, studentId: string) => void;
   coverDeclinedSplitShare: (splitId: string, studentId: string) => Promise<{ ok: boolean; message: string }>;
+  refreshSplitRequestById: (splitId: string) => Promise<void>;
 
   // Shareable Group Invite & QR Join
   getOrCreateGroupInvite: () => GroupInviteRecord | null;
@@ -375,6 +380,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.SPLIT_REQUESTS, JSON.stringify(splitRequests));
   }, [splitRequests]);
+
+  // Poll live pending split approval requests from Render backend when student is logged in
+  useEffect(() => {
+    if (!currentUser || userRole !== 'student') return;
+    const sid = normalizeStudentId(currentUser.studentId);
+    let active = true;
+
+    const syncPendingFromBackend = async () => {
+      try {
+        const remotePending = await fetchPendingSplitRequestsInApi<SplitGroupOrderRequest>(sid);
+        if (!active || !Array.isArray(remotePending) || remotePending.length === 0) return;
+        setSplitRequests((prev) => {
+          const byId = new Map(prev.map((r) => [r.splitId, r]));
+          for (const item of remotePending) {
+            byId.set(item.splitId, item);
+          }
+          return Array.from(byId.values());
+        });
+      } catch {
+        // ignore transient polling errors
+      }
+    };
+
+    syncPendingFromBackend();
+    const intervalId = window.setInterval(syncPendingFromBackend, 6000);
+    const onFocus = () => syncPendingFromBackend();
+    window.addEventListener('focus', onFocus);
+
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [currentUser?.studentId, userRole]);
 
   // Cross-tab sync for split approval updates
   useEffect(() => {
@@ -1618,6 +1657,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
 
     setSplitRequests((prev) => [newSplit, ...prev]);
+    await createSplitRequestInApi(newSplit).catch(() => null);
     showToast(
       allApproved
         ? 'Group order confirmed via Campus Wallet!'
@@ -1662,6 +1702,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         decision
       ).catch(() => null);
     }
+
+    await respondToSplitRequestInApi<SplitGroupOrderRequest>(splitId, sid, decision).catch(
+      () => null
+    );
 
     let becameConfirmed = false;
     setSplitRequests((prev) =>
@@ -1767,6 +1811,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     showToast(`Covered ₹${member.shareAmount.toFixed(2)} for ${targetSid}!`, 'success');
     return { ok: true, message: 'Covered declined share.' };
+  };
+
+  const refreshSplitRequestById = async (splitId: string) => {
+    try {
+      const remote = await fetchSplitRequestByIdInApi<SplitGroupOrderRequest>(splitId);
+      if (!remote) return;
+      setSplitRequests((prev) =>
+        prev.some((r) => r.splitId === splitId)
+          ? prev.map((r) => (r.splitId === splitId ? remote : r))
+          : [remote, ...prev]
+      );
+    } catch {
+      // ignore transient errors
+    }
   };
 
   const getOrCreateGroupInvite = (): GroupInviteRecord | null => {
@@ -2116,6 +2174,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         respondToSplitRequest,
         removeDeclinedSplitMember,
         coverDeclinedSplitShare,
+        refreshSplitRequestById,
         getOrCreateGroupInvite,
         getGroupInviteById,
         joinGroupByInvite,

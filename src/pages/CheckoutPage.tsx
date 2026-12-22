@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -44,6 +44,7 @@ export function CheckoutPage() {
     sendSplitApprovalRequest,
     removeDeclinedSplitMember,
     coverDeclinedSplitShare,
+    refreshSplitRequestById,
   } = useApp();
 
   const selectedBatch =
@@ -60,6 +61,14 @@ export function CheckoutPage() {
   const activeSplitRequest = activeSplitId
     ? splitRequests.find((r) => r.splitId === activeSplitId) || null
     : null;
+
+  useEffect(() => {
+    if (!activeSplitId || activeSplitRequest?.status !== 'pending_approvals') return;
+    const id = window.setInterval(() => {
+      refreshSplitRequestById(activeSplitId);
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [activeSplitId, activeSplitRequest?.status]);
 
   const indSubtotal = individualCart.reduce((s, c) => s + c.menuItem.price * c.quantity, 0);
   const indDelivery = indSubtotal > 0 ? 15 : 0;

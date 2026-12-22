@@ -93,6 +93,98 @@ app.patch('/api/orders/:orderId/status', async (req, res) => {
   res.json(data);
 });
 
+// --- GROUP ORDER SPLIT APPROVALS (CROSS-DEVICE LIVE SYNC) ---
+const splitRequestsStore = new Map();
+
+app.post('/api/orders/split-requests', (req, res) => {
+  const split = req.body;
+  if (!split || !split.splitId || !Array.isArray(split.members)) {
+    return res.status(400).json({ error: 'Invalid split request payload' });
+  }
+  splitRequestsStore.set(split.splitId, split);
+  res.status(201).json(split);
+});
+
+app.get('/api/orders/split-requests/pending/:studentId', (req, res) => {
+  const targetSid = String(req.params.studentId || '').trim().toUpperCase();
+  const pending = [];
+  for (const reqItem of splitRequestsStore.values()) {
+    if (
+      reqItem.status === 'pending_approvals' &&
+      Array.isArray(reqItem.members) &&
+      reqItem.members.some(
+        (m) =>
+          String(m.studentId || '').trim().toUpperCase() === targetSid &&
+          m.approvalStatus === 'pending'
+      )
+    ) {
+      pending.push(reqItem);
+    }
+  }
+  res.json(pending);
+});
+
+app.get('/api/orders/split-requests/:splitId', (req, res) => {
+  const found = splitRequestsStore.get(req.params.splitId);
+  if (!found) return res.status(404).json({ error: 'Split request not found' });
+  res.json(found);
+});
+
+app.patch('/api/orders/split-requests/:splitId/respond', async (req, res) => {
+  const { studentId, decision } = req.body;
+  const targetSid = String(studentId || '').trim().toUpperCase();
+  const existing = splitRequestsStore.get(req.params.splitId);
+  if (!existing) return res.status(404).json({ error: 'Split request not found' });
+
+  const nextMembers = existing.members.map((m) =>
+    String(m.studentId || '').trim().toUpperCase() === targetSid
+      ? { ...m, approvalStatus: decision, respondedAt: new Date().toISOString() }
+      : m
+  );
+  const allApproved = nextMembers.every((m) => m.approvalStatus === 'approved');
+  const updated = {
+    ...existing,
+    members: nextMembers,
+    status: allApproved ? 'confirmed' : 'pending_approvals',
+  };
+  splitRequestsStore.set(req.params.splitId, updated);
+
+  if (existing.backendOrderId) {
+    const memberObj = nextMembers.find(
+      (m) => String(m.studentId || '').trim().toUpperCase() === targetSid
+    );
+    if (memberObj && memberObj.userId) {
+      await supabase
+        .from('order_members')
+        .update({ approval_status: decision })
+        .eq('order_id', existing.backendOrderId)
+        .eq('user_id', memberObj.userId)
+        .catch(() => null);
+    }
+    if (allApproved) {
+      await supabase
+        .from('orders')
+        .update({ status: 'preparing' })
+        .eq('id', existing.backendOrderId)
+        .catch(() => null);
+    }
+  }
+
+  res.json(updated);
+});
+
+app.patch('/api/orders/:orderId/members/:studentId/approval', async (req, res) => {
+  const { approval_status } = req.body;
+  const { orderId, studentId } = req.params;
+  await supabase
+    .from('order_members')
+    .update({ approval_status })
+    .eq('order_id', orderId)
+    .eq('user_id', studentId)
+    .catch(() => null);
+  res.json({ order_id: orderId, user_id: studentId, approval_status });
+});
+
 // --- PAYMENTS ---
 app.post('/api/payments', async (req, res) => {
   const { order_id, user_id, amount, status } = req.body;

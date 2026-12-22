@@ -245,6 +245,49 @@ export async function updateOrderMemberApprovalInApi(
   return await res.json();
 }
 
+export async function createSplitRequestInApi<T>(splitRequest: T): Promise<T> {
+  const res = await fetch(`${API_BASE}/api/orders/split-requests`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(splitRequest),
+  });
+  if (!res.ok) throw new Error('Failed to create split request');
+  return (await res.json()) as T;
+}
+
+export async function fetchPendingSplitRequestsInApi<T>(studentId: string): Promise<T[]> {
+  const res = await fetch(
+    `${API_BASE}/api/orders/split-requests/pending/${encodeURIComponent(studentId)}`
+  );
+  if (!res.ok) return [];
+  return (await res.json()) as T[];
+}
+
+export async function fetchSplitRequestByIdInApi<T>(splitId: string): Promise<T | null> {
+  const res = await fetch(
+    `${API_BASE}/api/orders/split-requests/${encodeURIComponent(splitId)}`
+  );
+  if (!res.ok) return null;
+  return (await res.json()) as T;
+}
+
+export async function respondToSplitRequestInApi<T>(
+  splitId: string,
+  studentId: string,
+  decision: 'approved' | 'declined'
+): Promise<T | null> {
+  const res = await fetch(
+    `${API_BASE}/api/orders/split-requests/${encodeURIComponent(splitId)}/respond`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ studentId, decision }),
+    }
+  );
+  if (!res.ok) return null;
+  return (await res.json()) as T;
+}
+
 export async function createSubscriptionInApi(payload: {
   user_id: string;
   plan_type: 'daily' | 'weekly' | 'monthly';

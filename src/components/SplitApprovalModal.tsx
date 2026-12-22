@@ -90,7 +90,7 @@ export function SplitApprovalModal({ open, onClose }: SplitApprovalModalProps) {
               ) : (
                 <XCircle className="h-4 w-4" />
               )}
-              Decline (No)
+              Decline
             </button>
 
             <button
@@ -104,7 +104,7 @@ export function SplitApprovalModal({ open, onClose }: SplitApprovalModalProps) {
               ) : (
                 <CheckCircle2 className="h-4 w-4" />
               )}
-              Approve &amp; Pay ₹{myShare.shareAmount.toFixed(2)} (Yes)
+              Approve &amp; Pay ₹{myShare.shareAmount.toFixed(2)}
             </button>
           </div>
         </div>
@@ -162,7 +162,7 @@ export function SplitApprovalModal({ open, onClose }: SplitApprovalModalProps) {
               className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-red-50 py-2.5 text-xs font-bold text-red-600 transition hover:bg-red-100 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-400"
             >
               <XCircle className="h-4 w-4" />
-              Decline (No)
+              Decline
             </button>
 
             <button
@@ -174,7 +174,7 @@ export function SplitApprovalModal({ open, onClose }: SplitApprovalModalProps) {
               className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
             >
               <CheckCircle2 className="h-4 w-4" />
-              Confirm My Order (Yes)
+              Confirm My Order
             </button>
           </div>
         </div>
