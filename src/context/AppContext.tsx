@@ -2154,7 +2154,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     };
 
     void syncNotifications();
-    const intervalId = window.setInterval(syncNotifications, 6000);
+    const intervalId = window.setInterval(syncNotifications, 5000);
     const onFocus = () => {
       void syncNotifications();
     };
