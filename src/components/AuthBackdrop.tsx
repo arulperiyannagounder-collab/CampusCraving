@@ -1,5 +1,4 @@
 import React from 'react';
-import { AmbientDeliveryBackground } from './cinematic/AmbientDeliveryBackground';
 
 interface AuthBackdropProps {
   children: React.ReactNode;
@@ -7,9 +6,8 @@ interface AuthBackdropProps {
 
 export function AuthBackdrop({ children }: AuthBackdropProps) {
   return (
-    <div className="relative isolate min-h-screen overflow-x-hidden flex items-center justify-center p-4 sm:p-6">
-      <AmbientDeliveryBackground />
-      <div className="relative z-10 flex w-full justify-center">{children}</div>
+    <div className="min-h-screen bg-[#F9FAFB] flex items-center justify-center p-4 sm:p-6 dark:bg-[#0f0f10]">
+      <div className="w-full flex justify-center">{children}</div>
     </div>
   );
 }

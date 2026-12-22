@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import {
   AlertCircle,
   Bike,
@@ -10,6 +9,7 @@ import {
   EyeOff,
   Loader2,
   Lock,
+  ShieldCheck,
   User,
   UtensilsCrossed,
 } from 'lucide-react';
@@ -24,6 +24,7 @@ export function LoginPage() {
     login,
     loginAsDeliveryPartner,
     loginWithGoogle,
+    verifyStudentIdLookup,
     experienceState,
   } = useApp();
   const navigate = useNavigate();
@@ -44,6 +45,7 @@ export function LoginPage() {
   const [optFoodPreference, setOptFoodPreference] = useState<FoodPreference | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [verifyingId, setVerifyingId] = useState(false);
   const [error, setError] = useState('');
   const [fieldError, setFieldError] = useState<{
     identifier?: string;
@@ -54,8 +56,8 @@ export function LoginPage() {
   const isBusy =
     loading ||
     googleLoading ||
-    experienceState === 'AUTHENTICATING' ||
-    experienceState === 'LOGIN_SUCCESS_ANIMATION';
+    verifyingId ||
+    experienceState === 'AUTHENTICATING';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,6 +115,33 @@ export function LoginPage() {
     }
   };
 
+  const handleTempStudentLookup = async () => {
+    setError('');
+    setFieldError({});
+    setSuccess('');
+
+    if (!identifier.trim()) {
+      setError(AUTH_ERRORS.EMPTY_FIELDS);
+      setFieldError({ identifier: AUTH_ERRORS.EMPTY_FIELDS });
+      return;
+    }
+    if (isBusy) return;
+
+    setVerifyingId(true);
+    try {
+      const res = await verifyStudentIdLookup(identifier, collegeName || undefined);
+      if (!res.ok) {
+        setError(res.message);
+        return;
+      }
+      setSuccess(res.message);
+    } catch {
+      setError(AUTH_ERRORS.GENERIC);
+    } finally {
+      setVerifyingId(false);
+    }
+  };
+
   const handleRoleSwitch = (nextRole: 'student' | 'delivery') => {
     setRoleTab(nextRole);
     setError('');
@@ -135,20 +164,11 @@ export function LoginPage() {
 
   return (
     <AuthBackdrop>
-      <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 16 }}
-        animate={
-          experienceState === 'LOGIN_SUCCESS_ANIMATION'
-            ? { opacity: 0, scale: 0.94, y: -12 }
-            : { opacity: 1, scale: 1, y: 0 }
-        }
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="w-full max-w-[460px] overflow-hidden rounded-3xl border border-white/70 bg-white/90 p-6 shadow-2xl backdrop-blur-md dark:border-gray-800/80 dark:bg-[#1a1a1d]/90 sm:p-8"
-      >
+      <div className="w-full max-w-[460px] rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-[#1a1a1d] sm:p-8">
         {/* Top Brand + Login/Signup Tabs */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-swiggy-orange text-white shadow-sm">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FC8019] text-white">
               {roleTab === 'delivery' ? (
                 <Bike className="h-5 w-5" />
               ) : (
@@ -157,7 +177,7 @@ export function LoginPage() {
             </div>
             <div>
               <span className="text-lg font-extrabold tracking-tight text-gray-900 dark:text-gray-100">
-                Swiggy<span className="text-swiggy-orange">{roleTab === 'delivery' ? 'Partner' : 'Campus'}</span>
+                Swiggy<span className="text-[#FC8019]">{roleTab === 'delivery' ? 'Partner' : 'Campus'}</span>
               </span>
               <p className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
                 Campus Food &amp; Tiffin
@@ -165,10 +185,10 @@ export function LoginPage() {
             </div>
           </div>
 
-          <div className="inline-flex rounded-xl border border-gray-200 bg-gray-50/90 p-1 dark:border-gray-700 dark:bg-[#242428]">
+          <div className="inline-flex rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-1 dark:border-gray-700 dark:bg-[#242428]">
             <Link
               to="/login"
-              className="rounded-lg bg-swiggy-orange px-3.5 py-1.5 text-xs font-bold text-white shadow-sm"
+              className="rounded-lg bg-[#FC8019] px-3.5 py-1.5 text-xs font-bold text-white"
             >
               Login
             </Link>
@@ -182,7 +202,7 @@ export function LoginPage() {
         </div>
 
         {/* Role Switcher: Student | Delivery Partner */}
-        <div className="mb-5 grid grid-cols-2 rounded-xl border border-gray-200 bg-gray-50/90 p-1 dark:border-gray-700 dark:bg-[#242428]">
+        <div className="mb-5 grid grid-cols-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-1 dark:border-gray-700 dark:bg-[#242428]">
           <button
             type="button"
             onClick={() => handleRoleSwitch('student')}
@@ -192,7 +212,7 @@ export function LoginPage() {
                 : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
             }`}
           >
-            <User className="h-3.5 w-3.5 text-swiggy-orange" />
+            <User className="h-3.5 w-3.5 text-[#FC8019]" />
             Student
           </button>
           <button
@@ -204,7 +224,7 @@ export function LoginPage() {
                 : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200'
             }`}
           >
-            <Bike className="h-3.5 w-3.5 text-swiggy-orange" />
+            <Bike className="h-3.5 w-3.5 text-[#FC8019]" />
             Delivery Partner
           </button>
         </div>
@@ -250,7 +270,7 @@ export function LoginPage() {
                   setFieldError((f) => ({ ...f, identifier: undefined }));
                 }}
                 placeholder={roleTab === 'delivery' ? 'DEL101 or mail@domain.com' : 'STU101 or mail@domain.com'}
-                className="w-full rounded-xl border border-gray-200 bg-white/80 py-2.5 pl-10 pr-4 text-sm font-medium text-gray-900 focus:border-swiggy-orange focus:bg-white focus:outline-none focus:ring-2 focus:ring-swiggy-orange/15 dark:border-gray-700 dark:bg-[#242428] dark:text-gray-100"
+                className="w-full rounded-xl border border-[#E5E7EB] bg-white py-2.5 pl-10 pr-4 text-sm font-medium text-gray-900 focus:border-[#FC8019] focus:outline-none dark:border-gray-700 dark:bg-[#242428] dark:text-gray-100"
               />
             </div>
             {fieldError.identifier && (
@@ -278,13 +298,13 @@ export function LoginPage() {
                   setFieldError((f) => ({ ...f, password: undefined }));
                 }}
                 placeholder="Enter your password"
-                className="w-full rounded-xl border border-gray-200 bg-white/80 py-2.5 pl-10 pr-10 text-sm font-medium text-gray-900 focus:border-swiggy-orange focus:bg-white focus:outline-none focus:ring-2 focus:ring-swiggy-orange/15 dark:border-gray-700 dark:bg-[#242428] dark:text-gray-100"
+                className="w-full rounded-xl border border-[#E5E7EB] bg-white py-2.5 pl-10 pr-10 text-sm font-medium text-gray-900 focus:border-[#FC8019] focus:outline-none dark:border-gray-700 dark:bg-[#242428] dark:text-gray-100"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((p) => !p)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-3 top-2.5 rounded-lg p-1 text-gray-400 hover:text-swiggy-dark"
+                className="absolute right-3 top-2.5 rounded-lg p-1 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -297,7 +317,7 @@ export function LoginPage() {
             <div className="mt-1.5 flex justify-end">
               <Link
                 to="/forgot-password"
-                className="text-xs font-semibold text-swiggy-orange hover:underline"
+                className="text-xs font-semibold text-[#FC8019] hover:underline"
               >
                 Forgot Password?
               </Link>
@@ -305,7 +325,7 @@ export function LoginPage() {
           </div>
 
           {roleTab === 'student' && (
-            <div className="rounded-2xl border border-gray-200 bg-gray-50/70 dark:border-gray-700 dark:bg-[#242428]/70">
+            <div className="rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] dark:border-gray-700 dark:bg-[#242428]">
               <button
                 type="button"
                 onClick={() => setShowOptionalProfile((v) => !v)}
@@ -314,39 +334,39 @@ export function LoginPage() {
                 <span>Profile Details (Optional)</span>
                 <ChevronDown
                   className={`h-4 w-4 text-gray-400 transition-transform ${
-                    showOptionalProfile ? 'rotate-180 text-swiggy-orange' : ''
+                    showOptionalProfile ? 'rotate-180 text-[#FC8019]' : ''
                   }`}
                 />
               </button>
 
               {showOptionalProfile && (
-                <div className="grid gap-2.5 border-t border-gray-200 p-3.5 sm:grid-cols-2 dark:border-gray-700">
+                <div className="grid gap-2.5 border-t border-[#E5E7EB] p-3.5 sm:grid-cols-2 dark:border-gray-700">
                   <input
                     type="text"
                     value={optFullName}
                     onChange={(e) => setOptFullName(e.target.value)}
                     placeholder="Full Name"
-                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900 placeholder:text-gray-400 focus:border-swiggy-orange focus:outline-none dark:border-gray-700 dark:bg-[#1a1a1d] dark:text-gray-100"
+                    className="w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-xs text-gray-900 placeholder:text-gray-400 focus:border-[#FC8019] focus:outline-none dark:border-gray-700 dark:bg-[#1a1a1d] dark:text-gray-100"
                   />
                   <input
                     type="text"
                     value={collegeName}
                     onChange={(e) => setCollegeName(e.target.value)}
                     placeholder="College Name"
-                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900 placeholder:text-gray-400 focus:border-swiggy-orange focus:outline-none dark:border-gray-700 dark:bg-[#1a1a1d] dark:text-gray-100"
+                    className="w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-xs text-gray-900 placeholder:text-gray-400 focus:border-[#FC8019] focus:outline-none dark:border-gray-700 dark:bg-[#1a1a1d] dark:text-gray-100"
                   />
                   <input
                     type="text"
                     value={optDepartment}
                     onChange={(e) => setOptDepartment(e.target.value)}
                     placeholder="Department"
-                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900 placeholder:text-gray-400 focus:border-swiggy-orange focus:outline-none dark:border-gray-700 dark:bg-[#1a1a1d] dark:text-gray-100"
+                    className="w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-xs text-gray-900 placeholder:text-gray-400 focus:border-[#FC8019] focus:outline-none dark:border-gray-700 dark:bg-[#1a1a1d] dark:text-gray-100"
                   />
                   <select
                     aria-label="Year"
                     value={optYear}
                     onChange={(e) => setOptYear(e.target.value)}
-                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900 focus:border-swiggy-orange focus:outline-none dark:border-gray-700 dark:bg-[#1a1a1d] dark:text-gray-100"
+                    className="w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-xs text-gray-900 focus:border-[#FC8019] focus:outline-none dark:border-gray-700 dark:bg-[#1a1a1d] dark:text-gray-100"
                   >
                     <option value="">Select Year</option>
                     <option value="1st Year">1st Year</option>
@@ -359,20 +379,20 @@ export function LoginPage() {
                     value={optEmail}
                     onChange={(e) => setOptEmail(e.target.value)}
                     placeholder="College Email"
-                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900 placeholder:text-gray-400 focus:border-swiggy-orange focus:outline-none dark:border-gray-700 dark:bg-[#1a1a1d] dark:text-gray-100"
+                    className="w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-xs text-gray-900 placeholder:text-gray-400 focus:border-[#FC8019] focus:outline-none dark:border-gray-700 dark:bg-[#1a1a1d] dark:text-gray-100"
                   />
                   <input
                     type="tel"
                     value={optPhone}
                     onChange={(e) => setOptPhone(e.target.value)}
                     placeholder="Phone Number"
-                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900 placeholder:text-gray-400 focus:border-swiggy-orange focus:outline-none dark:border-gray-700 dark:bg-[#1a1a1d] dark:text-gray-100"
+                    className="w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-xs text-gray-900 placeholder:text-gray-400 focus:border-[#FC8019] focus:outline-none dark:border-gray-700 dark:bg-[#1a1a1d] dark:text-gray-100"
                   />
                   <select
                     aria-label="Hostel Block"
                     value={optHostelBlock}
                     onChange={(e) => setOptHostelBlock(e.target.value)}
-                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900 focus:border-swiggy-orange focus:outline-none dark:border-gray-700 dark:bg-[#1a1a1d] dark:text-gray-100"
+                    className="w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-xs text-gray-900 focus:border-[#FC8019] focus:outline-none dark:border-gray-700 dark:bg-[#1a1a1d] dark:text-gray-100"
                   >
                     <option value="">Select Hostel Block</option>
                     <option value="Hostel A">Hostel A</option>
@@ -385,7 +405,7 @@ export function LoginPage() {
                     value={optRoomNumber}
                     onChange={(e) => setOptRoomNumber(e.target.value)}
                     placeholder="Room Number"
-                    className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs text-gray-900 placeholder:text-gray-400 focus:border-swiggy-orange focus:outline-none dark:border-gray-700 dark:bg-[#1a1a1d] dark:text-gray-100"
+                    className="w-full rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-xs text-gray-900 placeholder:text-gray-400 focus:border-[#FC8019] focus:outline-none dark:border-gray-700 dark:bg-[#1a1a1d] dark:text-gray-100"
                   />
                   <div className="sm:col-span-2 grid grid-cols-2 gap-2">
                     {(['Veg', 'Non-Veg'] as const).map((pref) => {
@@ -402,7 +422,7 @@ export function LoginPage() {
                               ? pref === 'Veg'
                                 ? 'border-emerald-600 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
                                 : 'border-red-600 bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-400'
-                              : 'border-gray-200 bg-white text-gray-800 dark:border-gray-700 dark:bg-[#1a1a1d] dark:text-gray-200'
+                              : 'border-[#E5E7EB] bg-white text-gray-800 dark:border-gray-700 dark:bg-[#1a1a1d] dark:text-gray-200'
                           }`}
                         >
                           <span
@@ -420,30 +440,53 @@ export function LoginPage() {
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={isBusy}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-swiggy-orange py-3 text-sm font-bold text-white shadow-sm transition hover:bg-swiggy-orangeHover disabled:cursor-not-allowed disabled:opacity-70"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Verifying...
-              </>
-            ) : roleTab === 'delivery' ? (
-              'Login as Delivery Partner'
-            ) : (
-              'Login / Verify Student'
+          <div className="space-y-2.5">
+            <button
+              type="submit"
+              disabled={isBusy}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#FC8019] py-3 text-sm font-bold text-white transition hover:bg-[#E66E0C] disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Verifying...
+                </>
+              ) : roleTab === 'delivery' ? (
+                'Login as Delivery Partner'
+              ) : (
+                'Login / Verify Student'
+              )}
+            </button>
+
+            {roleTab === 'student' && (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={handleTempStudentLookup}
+                className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#E5E7EB] bg-white py-2.5 text-xs font-bold text-gray-700 transition hover:border-[#FC8019] hover:text-[#FC8019] disabled:opacity-60 dark:border-gray-700 dark:bg-[#242428] dark:text-gray-200"
+              >
+                {verifyingId ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Verifying...
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    Verify ID
+                  </>
+                )}
+              </button>
             )}
-          </button>
+          </div>
         </form>
 
         {roleTab === 'student' && (
           <>
             <div className="my-5 flex items-center gap-3">
-              <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
+              <div className="h-px flex-1 bg-[#E5E7EB] dark:bg-gray-700" />
               <span className="text-xs font-semibold text-gray-400">Or continue with</span>
-              <div className="h-px flex-1 bg-gray-200 dark:bg-gray-700" />
+              <div className="h-px flex-1 bg-[#E5E7EB] dark:bg-gray-700" />
             </div>
 
             <GoogleAuthButton
@@ -459,14 +502,14 @@ export function LoginPage() {
           Don&apos;t have an account?{' '}
           <Link
             to={roleTab === 'delivery' ? '/register?role=delivery' : '/register'}
-            className="font-bold text-swiggy-orange hover:underline"
+            className="font-bold text-[#FC8019] hover:underline"
           >
             {roleTab === 'delivery'
               ? 'Create Delivery Partner Account'
               : 'Create Student Account'}
           </Link>
         </p>
-      </motion.div>
+      </div>
     </AuthBackdrop>
   );
 }

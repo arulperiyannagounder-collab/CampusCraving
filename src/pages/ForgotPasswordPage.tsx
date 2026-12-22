@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import {
   AlertCircle,
   ArrowLeft,
@@ -17,7 +16,6 @@ import { AuthBackdrop } from '../components/AuthBackdrop';
 
 export function ForgotPasswordPage() {
   const { resetPassword } = useApp();
-  const navigate = useNavigate();
 
   const [identifier, setIdentifier] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -54,16 +52,14 @@ export function ForgotPasswordPage() {
       return;
     }
     setSuccess(res.message);
-    setTimeout(() => navigate('/login'), 1100);
+    setTimeout(() => {
+      window.location.href = '/login';
+    }, 1100);
   };
 
   return (
     <AuthBackdrop>
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md rounded-3xl border border-white/70 bg-white/90 p-6 shadow-2xl backdrop-blur-md dark:border-gray-800/80 dark:bg-[#1a1a1d]/90 sm:p-8"
-      >
+      <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-[#1a1a1d] sm:p-8">
         <div className="flex items-center gap-2.5">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-swiggy-orange text-white shadow-sm">
             <UtensilsCrossed className="h-5 w-5" />
@@ -174,7 +170,7 @@ export function ForgotPasswordPage() {
             Back to Sign In
           </Link>
         </div>
-      </motion.div>
+      </div>
     </AuthBackdrop>
   );
 }

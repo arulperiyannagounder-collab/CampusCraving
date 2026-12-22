@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { AnimatePresence, motion } from 'framer-motion';
-import { AlertCircle, Bike, Car, Check, Eye, EyeOff, Loader2, ShoppingBag, UtensilsCrossed } from 'lucide-react';
+import { AlertCircle, Bike, Car, Eye, EyeOff, Loader2, UtensilsCrossed } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import {
   AUTH_ERRORS,
@@ -42,10 +41,6 @@ export function RegisterPage() {
   });
   const [foodPreference, setFoodPreference] = useState<FoodPreference | undefined>(undefined);
   const [vehicleType, setVehicleType] = useState<'' | 'Bike' | 'Car'>('');
-  const [successOverlay, setSuccessOverlay] = useState<{
-    role: 'student' | 'delivery';
-    vehicle?: 'Bike' | 'Car';
-  } | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -149,35 +144,25 @@ export function RegisterPage() {
             phone: form.phone,
             password: form.password,
             vehicleType: chosenVehicle,
-          },
-          1500
+          }
         );
         if (!res.ok) {
           setError(res.message);
           return;
         }
-        setSuccessOverlay({ role: 'delivery', vehicle: chosenVehicle });
-        setTimeout(() => {
-          navigate('/delivery');
-        }, 1500);
+        navigate('/delivery');
         return;
       }
 
-      const res = await register(
-        {
-          ...form,
-          foodPreference,
-        },
-        1500
-      );
+      const res = await register({
+        ...form,
+        foodPreference,
+      });
       if (!res.ok) {
         setError(res.message);
         return;
       }
-      setSuccessOverlay({ role: 'student' });
-      setTimeout(() => {
-        navigate('/');
-      }, 1500);
+      navigate('/');
     } catch {
       setError(AUTH_ERRORS.GENERIC);
     } finally {
@@ -187,92 +172,7 @@ export function RegisterPage() {
 
   return (
     <AuthBackdrop>
-      <motion.div
-        initial={{ opacity: 0, y: 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="relative w-full max-w-2xl overflow-hidden rounded-3xl border border-white/70 bg-white/90 p-6 shadow-2xl backdrop-blur-md dark:border-gray-800/80 dark:bg-[#1a1a1d]/90 sm:p-10"
-      >
-        <AnimatePresence>
-          {successOverlay && (
-            <motion.div
-              key="register-success-overlay"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-white/95 p-6 text-center backdrop-blur-sm dark:bg-[#1a1a1d]/95"
-            >
-              {successOverlay.role === 'delivery' ? (
-                <>
-                  <div className="relative mb-5 h-14 w-56 overflow-hidden">
-                    <div className="absolute bottom-2 left-0 right-0 h-0.5 rounded-full bg-gray-200 dark:bg-gray-700" />
-                    <motion.div
-                      initial={{ x: -36, opacity: 0 }}
-                      animate={{ x: 224, opacity: [0, 1, 1, 0] }}
-                      transition={{ duration: 1.05, ease: 'easeInOut' }}
-                      className="absolute bottom-3 left-0 text-swiggy-orange"
-                    >
-                      {successOverlay.vehicle === 'Car' ? (
-                        <Car className="h-9 w-9" />
-                      ) : (
-                        <Bike className="h-9 w-9" />
-                      )}
-                    </motion.div>
-                  </div>
-                  <motion.div
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={{ delay: 0.45, type: 'spring', stiffness: 260, damping: 18 }}
-                    className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white shadow-md"
-                  >
-                    <Check className="h-7 w-7 stroke-[2.5]" />
-                  </motion.div>
-                  <h2 className="mt-4 text-2xl font-extrabold text-gray-900 dark:text-gray-100">
-                    Partner Account Created!
-                  </h2>
-                  <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                    Opening your delivery dashboard...
-                  </p>
-                </>
-              ) : (
-                <>
-                  <div className="relative mb-5 h-16 w-48 overflow-hidden">
-                    <div className="absolute bottom-2 left-0 right-0 h-0.5 rounded-full bg-gray-200 dark:bg-gray-700" />
-                    <motion.div
-                      initial={{ x: 12, y: -6, opacity: 0, scale: 0.9 }}
-                      animate={{ x: 86, y: 8, opacity: [0, 1, 1, 0], scale: [0.9, 1, 0.75, 0.5] }}
-                      transition={{ duration: 0.85, ease: 'easeInOut' }}
-                      className="absolute bottom-4 left-0 text-swiggy-orange"
-                    >
-                      <UtensilsCrossed className="h-6 w-6" />
-                    </motion.div>
-                    <motion.div
-                      initial={{ scale: 0.92 }}
-                      animate={{ scale: [0.92, 1.08, 1] }}
-                      transition={{ delay: 0.55, duration: 0.35 }}
-                      className="absolute bottom-2.5 left-1/2 -translate-x-1/2 text-gray-800 dark:text-gray-200"
-                    >
-                      <ShoppingBag className="h-9 w-9" />
-                    </motion.div>
-                  </div>
-                  <motion.div
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={{ delay: 0.6, type: 'spring', stiffness: 260, damping: 18 }}
-                    className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500 text-white shadow-md"
-                  >
-                    <Check className="h-7 w-7 stroke-[2.5]" />
-                  </motion.div>
-                  <h2 className="mt-4 text-2xl font-extrabold text-gray-900 dark:text-gray-100">
-                    Student Account Created!
-                  </h2>
-                  <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                    Taking you to your campus menu...
-                  </p>
-                </>
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
+      <div className="w-full max-w-2xl rounded-2xl border border-[#E5E7EB] bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-[#1a1a1d] sm:p-10">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-swiggy-orange text-white shadow-sm">
@@ -594,35 +494,8 @@ export function RegisterPage() {
           </div>
 
           {roleTab === 'delivery' ? (
-            <div className="relative overflow-hidden sm:col-span-2 rounded-2xl border border-gray-200 bg-gray-50/70 p-4 dark:border-gray-700 dark:bg-[#242428]">
-              <AnimatePresence mode="wait">
-                {vehicleType === 'Bike' && (
-                  <motion.div
-                    key="wm-bike"
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ duration: 0.25 }}
-                    className="pointer-events-none absolute -right-2 -bottom-2 text-gray-900 opacity-10 dark:text-white dark:opacity-15"
-                  >
-                    <Bike className="h-28 w-28" />
-                  </motion.div>
-                )}
-                {vehicleType === 'Car' && (
-                  <motion.div
-                    key="wm-car"
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.95 }}
-                    transition={{ duration: 0.25 }}
-                    className="pointer-events-none absolute -right-2 -bottom-2 text-gray-900 opacity-10 dark:text-white dark:opacity-15"
-                  >
-                    <Car className="h-28 w-28" />
-                  </motion.div>
-                )}
-              </AnimatePresence>
-
-              <div className="relative z-10">
+            <div className="sm:col-span-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] p-4 dark:border-gray-700 dark:bg-[#242428]">
+              <div>
                 <label className="text-xs font-bold text-gray-900 dark:text-gray-100">
                   Vehicle / Delivery Mode <span className="text-red-500">*</span>
                 </label>
@@ -742,7 +615,7 @@ export function RegisterPage() {
             Sign In
           </Link>
         </p>
-      </motion.div>
+      </div>
     </AuthBackdrop>
   );
 }
