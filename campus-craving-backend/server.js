@@ -186,6 +186,145 @@ app.patch('/api/orders/:orderId/members/:studentId/approval', async (req, res) =
   res.json({ order_id: orderId, user_id: studentId, approval_status });
 });
 
+// --- REAL-TIME GROUP INVITE NOTIFICATIONS ---
+const notificationsFallbackStore = new Map();
+
+async function insertNotificationRecord(payload) {
+  const recipientSid = String(payload.recipient_student_id || '').trim().toUpperCase();
+  const senderSid = String(payload.sender_student_id || '').trim().toUpperCase();
+  const record = {
+    id: `NOTIF-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+    recipient_student_id: recipientSid,
+    sender_student_id: senderSid,
+    type: payload.type || 'group_invite',
+    title: payload.title || 'Group Order Invite',
+    message: payload.message || '',
+    metadata: payload.metadata || {},
+    is_read: false,
+    created_at: new Date().toISOString(),
+  };
+
+  try {
+    const { data, error } = await supabase
+      .from('notifications')
+      .insert([
+        {
+          recipient_student_id: recipientSid,
+          sender_student_id: senderSid,
+          type: record.type,
+          title: record.title,
+          message: record.message,
+          metadata: record.metadata,
+          is_read: false,
+        },
+      ])
+      .select()
+      .single();
+    if (!error && data) {
+      return data;
+    }
+  } catch {
+    // Fall back to in-memory store if notifications table is not yet created
+  }
+
+  const existing = notificationsFallbackStore.get(recipientSid) || [];
+  notificationsFallbackStore.set(recipientSid, [record, ...existing]);
+  return record;
+}
+
+app.post('/api/orders/:orderId/members', async (req, res) => {
+  const { orderId } = req.params;
+  const { user_id, student_id, coordinator_id, coordinator_name, batch_label } = req.body || {};
+
+  if (user_id) {
+    await supabase
+      .from('order_members')
+      .insert([{ order_id: orderId, user_id }])
+      .catch(() => null);
+  }
+
+  const targetSid = String(student_id || '').trim().toUpperCase();
+  let notification = null;
+  if (targetSid) {
+    const coordId = String(coordinator_id || 'COORDINATOR').trim().toUpperCase();
+    const coordName = coordinator_name || coordId;
+    const batch = batch_label || 'Campus Batch';
+    notification = await insertNotificationRecord({
+      recipient_student_id: targetSid,
+      sender_student_id: coordId,
+      type: 'group_invite',
+      title: 'Group Order Invite',
+      message: `${coordName} (${coordId}) invited you to join the ${batch} group order.`,
+      metadata: {
+        orderId,
+        batchLabel: batch,
+        coordinatorId: coordId,
+        coordinatorName: coordName,
+      },
+    });
+  }
+
+  res.status(201).json({ order_id: orderId, user_id, student_id: targetSid, notification });
+});
+
+app.post('/api/notifications', async (req, res) => {
+  const { recipient_student_id, sender_student_id, type, title, message, metadata } = req.body || {};
+  if (!recipient_student_id || !message) {
+    return res.status(400).json({ error: 'recipient_student_id and message are required' });
+  }
+  const created = await insertNotificationRecord({
+    recipient_student_id,
+    sender_student_id,
+    type,
+    title,
+    message,
+    metadata,
+  });
+  res.status(201).json(created);
+});
+
+app.get('/api/notifications/:studentId', async (req, res) => {
+  const targetSid = String(req.params.studentId || '').trim().toUpperCase();
+  try {
+    const { data, error } = await supabase
+      .from('notifications')
+      .select('*')
+      .eq('recipient_student_id', targetSid)
+      .order('created_at', { ascending: false })
+      .limit(25);
+    if (!error && Array.isArray(data)) {
+      const unreadCount = data.filter((n) => !n.is_read).length;
+      return res.json({ unreadCount, notifications: data });
+    }
+  } catch {
+    // Fall back to in-memory store
+  }
+
+  const list = notificationsFallbackStore.get(targetSid) || [];
+  const unreadCount = list.filter((n) => !n.is_read).length;
+  res.json({ unreadCount, notifications: list });
+});
+
+app.patch('/api/notifications/:id/read', async (req, res) => {
+  const { id } = req.params;
+  try {
+    await supabase
+      .from('notifications')
+      .update({ is_read: true })
+      .eq('id', id)
+      .catch(() => null);
+  } catch {
+    // ignore
+  }
+
+  for (const [sid, list] of notificationsFallbackStore.entries()) {
+    const updated = list.map((n) => (String(n.id) === String(id) ? { ...n, is_read: true } : n));
+    notificationsFallbackStore.set(sid, updated);
+  }
+
+  res.json({ id, is_read: true });
+});
+
 // --- PAYMENTS ---
 app.post('/api/payments', async (req, res) => {
   const { order_id, user_id, amount, status } = req.body;

@@ -256,7 +256,14 @@ export interface AppNotification {
   message: string;
   time: string;
   read: boolean;
-  type: 'order' | 'offer' | 'subscription';
+  type: 'order' | 'offer' | 'subscription' | 'group_invite';
+  senderStudentId?: string;
+  metadata?: {
+    orderId?: string;
+    batchLabel?: string;
+    coordinatorId?: string;
+    coordinatorName?: string;
+  };
 }
 
 export type UserRole = 'student' | 'delivery';

@@ -288,6 +288,64 @@ export async function respondToSplitRequestInApi<T>(
   return (await res.json()) as T;
 }
 
+export interface BackendNotificationRow {
+  id: string;
+  recipient_student_id: string;
+  sender_student_id?: string | null;
+  type: 'group_invite' | 'order' | 'offer' | 'subscription';
+  title: string;
+  message: string;
+  metadata?: {
+    orderId?: string;
+    batchLabel?: string;
+    coordinatorId?: string;
+    coordinatorName?: string;
+  } | null;
+  is_read: boolean;
+  created_at: string;
+}
+
+export async function createNotificationInApi(payload: {
+  recipient_student_id: string;
+  sender_student_id: string;
+  type: 'group_invite';
+  title: string;
+  message: string;
+  metadata?: {
+    orderId?: string;
+    batchLabel?: string;
+    coordinatorId?: string;
+    coordinatorName?: string;
+  };
+}): Promise<BackendNotificationRow | null> {
+  const res = await fetch(`${API_BASE}/api/notifications`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) return null;
+  return (await res.json()) as BackendNotificationRow;
+}
+
+export async function fetchNotificationsFromApi(
+  studentId: string
+): Promise<{ unreadCount: number; notifications: BackendNotificationRow[] }> {
+  const res = await fetch(
+    `${API_BASE}/api/notifications/${encodeURIComponent(studentId)}`
+  );
+  if (!res.ok) return { unreadCount: 0, notifications: [] };
+  return (await res.json()) as {
+    unreadCount: number;
+    notifications: BackendNotificationRow[];
+  };
+}
+
+export async function markNotificationReadInApi(id: string): Promise<void> {
+  await fetch(`${API_BASE}/api/notifications/${encodeURIComponent(id)}/read`, {
+    method: 'PATCH',
+  }).catch(() => null);
+}
+
 export async function createSubscriptionInApi(payload: {
   user_id: string;
   plan_type: 'daily' | 'weekly' | 'monthly';

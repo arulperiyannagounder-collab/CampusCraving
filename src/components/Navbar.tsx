@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Bell, Bike, Flame, Leaf, MapPin, Moon, Sun, User, UtensilsCrossed } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../context/ThemeContext';
@@ -24,8 +24,11 @@ export function Navbar({
     unreadCount,
     pendingSplitForCurrentUser,
     pendingMemberInviteForCurrentUser,
+    markNotificationRead,
     markAllNotificationsRead,
+    acceptGroupInviteNotification,
   } = useApp();
+  const navigate = useNavigate();
   const [showNotifs, setShowNotifs] = useState(false);
   const [showStreaks, setShowStreaks] = useState(false);
   const streakRef = useRef<HTMLDivElement>(null);
@@ -178,7 +181,10 @@ export function Navbar({
                   {notifications.map((n) => (
                     <div
                       key={n.id}
-                      className={`rounded-xl p-2.5 text-xs ${
+                      onClick={() => {
+                        if (!n.read) markNotificationRead(n.id);
+                      }}
+                      className={`cursor-pointer rounded-xl p-2.5 text-xs transition ${
                         n.read
                           ? 'bg-gray-50 dark:bg-white/5'
                           : 'bg-swiggy-orangeLight/60 dark:bg-swiggy-orange/15'
@@ -189,6 +195,35 @@ export function Navbar({
                         <span className="text-[10px] font-normal text-gray-500 dark:text-gray-400">{n.time}</span>
                       </div>
                       <p className="mt-1 text-gray-600 dark:text-gray-400">{n.message}</p>
+                      {n.type === 'group_invite' && (
+                        <div
+                          className="mt-2 flex items-center gap-2"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await acceptGroupInviteNotification(n);
+                              setShowNotifs(false);
+                              navigate('/group-order');
+                            }}
+                            className="flex-1 rounded-lg bg-swiggy-orange px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-swiggy-orangeHover"
+                          >
+                            Accept &amp; Join
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!n.read) markNotificationRead(n.id);
+                              setShowNotifs(false);
+                              navigate('/group-order');
+                            }}
+                            className="rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-[#242428] dark:text-gray-200 dark:hover:bg-white/10"
+                          >
+                            View Group Order
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

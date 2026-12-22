@@ -43,17 +43,21 @@ import {
 } from '../services/authService';
 import {
   addMemberToGroupOrderInApi,
+  BackendNotificationRow,
   BackendOrderRow,
   createFullOrderInApi,
+  createNotificationInApi,
   createPaymentInApi,
   createSplitRequestInApi,
   createSubscriptionInApi,
   fetchAllOrdersFromApi,
   fetchFoodItemsFromApi,
+  fetchNotificationsFromApi,
   fetchPendingSplitRequestsInApi,
   fetchSplitRequestByIdInApi,
   fetchSubscriptionsFromApi,
   fetchUserOrdersFromApi,
+  markNotificationReadInApi,
   respondToSplitRequestInApi,
   updateOrderMemberApprovalInApi,
   updateOrderStatusInApi,
@@ -83,6 +87,7 @@ const STORAGE_KEYS = {
   WALLET_BALANCES: 'swiggy_campus_wallet_balances',
   GROUP_INVITES: 'swiggy_campus_group_invites',
   MEMBER_INVITES: 'swiggy_campus_member_invites',
+  NOTIFICATIONS: 'swiggy_campus_notifications',
 };
 
 function readStorage<T>(key: string, fallback: T): T {
@@ -271,7 +276,9 @@ interface AppContextValue {
   // Notifications & Search & Toast
   notifications: AppNotification[];
   unreadCount: number;
+  markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
+  acceptGroupInviteNotification: (notif: AppNotification) => Promise<{ ok: boolean; message?: string }>;
   toast: ToastState | null;
   showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
 }
@@ -347,7 +354,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const [appliedPromoCode, setAppliedPromoCode] = useState<string | null>(null);
-  const [notifications, setNotifications] = useState<AppNotification[]>(INITIAL_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState<AppNotification[]>(() =>
+    readStorage<AppNotification[]>(STORAGE_KEYS.NOTIFICATIONS, INITIAL_NOTIFICATIONS)
+  );
   const [toast, setToast] = useState<ToastState | null>(null);
   const [pendingGoogleUser, setPendingGoogleUser] = useState<PendingGoogleUser | null>(null);
 
@@ -1292,9 +1301,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     if (!isSelf && currentUser) {
       const targetSid = normalizeStudentId(validation.student.studentId);
+      const coordId = normalizeStudentId(currentUser.studentId);
+      const inviteRecord = getOrCreateGroupInvite();
       const newInvite: GroupMemberInviteNotification = {
         inviteId: `MINV-${Date.now().toString(36).toUpperCase()}`,
-        coordinatorStudentId: normalizeStudentId(currentUser.studentId),
+        coordinatorStudentId: coordId,
         coordinatorName: currentUser.name,
         targetStudentId: targetSid,
         itemsSummary: 'Dishes pending assignment',
@@ -1306,10 +1317,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         newInvite,
         ...prev.filter((inv) => normalizeStudentId(inv.targetStudentId) !== targetSid),
       ]);
-      showToast(
-        `Added ${validation.student.name} (${targetSid}) — awaiting confirmation`,
-        'info'
-      );
+      createNotificationInApi({
+        recipient_student_id: targetSid,
+        sender_student_id: coordId,
+        type: 'group_invite',
+        title: 'Group Order Invite',
+        message: `${currentUser.name} (${coordId}) invited you to join the ${selectedBatch.label} group order.`,
+        metadata: {
+          orderId: inviteRecord?.groupId || selectedBatch.batchId,
+          batchLabel: selectedBatch.label,
+          coordinatorId: coordId,
+          coordinatorName: currentUser.name,
+        },
+      }).catch(() => null);
+      showToast(`Invite notification sent to ${targetSid}`, 'info');
     } else {
       showToast(`Added ${validation.student.name} (${validation.student.studentId}) to group`, 'success');
     }
@@ -2095,13 +2116,108 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify(notifications));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [notifications]);
+
+  useEffect(() => {
+    if (!currentUser?.studentId) return;
+    const sid = normalizeStudentId(currentUser.studentId);
+    let cancelled = false;
+
+    const mapRow = (row: BackendNotificationRow): AppNotification => ({
+      id: row.id,
+      title: row.title,
+      message: row.message,
+      time: row.created_at
+        ? new Date(row.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : 'Just now',
+      read: Boolean(row.is_read),
+      type: row.type || 'group_invite',
+      senderStudentId: row.sender_student_id || undefined,
+      metadata: row.metadata || undefined,
+    });
+
+    const syncNotifications = async () => {
+      const res = await fetchNotificationsFromApi(sid);
+      if (cancelled || !res.notifications.length) return;
+      const incoming = res.notifications.map(mapRow);
+      setNotifications((prev) => {
+        const incomingIds = new Set(incoming.map((n) => n.id));
+        const remaining = prev.filter((n) => !incomingIds.has(n.id));
+        return [...incoming, ...remaining];
+      });
+    };
+
+    void syncNotifications();
+    const intervalId = window.setInterval(syncNotifications, 6000);
+    const onFocus = () => {
+      void syncNotifications();
+    };
+    window.addEventListener('focus', onFocus);
+
+    const channel =
+      isSupabaseConfigured && supabase
+        ? supabase
+            .channel(`notifications-${sid}`)
+            .on(
+              'postgres_changes',
+              {
+                event: 'INSERT',
+                schema: 'public',
+                table: 'notifications',
+                filter: `recipient_student_id=eq.${sid}`,
+              },
+              (payload) => {
+                const row = payload.new as BackendNotificationRow | undefined;
+                if (!row || !row.id) return;
+                const mapped = mapRow(row);
+                setNotifications((prev) => [mapped, ...prev.filter((n) => n.id !== mapped.id)]);
+              }
+            )
+            .subscribe()
+        : null;
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onFocus);
+      if (channel && supabase) {
+        void supabase.removeChannel(channel);
+      }
+    };
+  }, [currentUser?.studentId]);
+
   const unreadCount = useMemo(
     () => notifications.filter((n) => !n.read).length,
     [notifications]
   );
 
+  const markNotificationRead = (id: string) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    void markNotificationReadInApi(id).catch(() => null);
+  };
+
   const markAllNotificationsRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    setNotifications((prev) => {
+      prev.forEach((n) => {
+        if (!n.read) {
+          void markNotificationReadInApi(n.id).catch(() => null);
+        }
+      });
+      return prev.map((n) => ({ ...n, read: true }));
+    });
+  };
+
+  const acceptGroupInviteNotification = async (notif: AppNotification) => {
+    markNotificationRead(notif.id);
+    const orderId = notif.metadata?.orderId || selectedBatchId;
+    const res = await joinGroupByInvite(orderId, currentUser?.studentId);
+    return { ok: res.ok, message: res.message };
   };
 
   return (
@@ -2185,7 +2301,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         togglePauseSubscription,
         notifications,
         unreadCount,
+        markNotificationRead,
         markAllNotificationsRead,
+        acceptGroupInviteNotification,
         toast,
         showToast,
       }}
