@@ -303,3 +303,63 @@ export async function createSubscriptionInApi(payload: {
   }
   return (await res.json()) as BackendSubscriptionRow;
 }
+
+export interface BackendMessSkipRow {
+  id?: string;
+  student_id: string;
+  meal_day: string;
+  meal_type: string;
+  credit_amount: number;
+  waste_saved_kg: number;
+  created_at?: string;
+}
+
+export interface MessPassSummaryResponse {
+  skips: BackendMessSkipRow[];
+  totalCredit: number;
+  totalWasteKg: number;
+}
+
+export async function fetchMessPassSkips(studentId: string): Promise<MessPassSummaryResponse> {
+  const res = await fetch(`${API_BASE}/api/mess-pass/${encodeURIComponent(studentId)}`);
+  if (!res.ok) {
+    throw new Error('Failed to fetch mess pass skips');
+  }
+  return (await res.json()) as MessPassSummaryResponse;
+}
+
+export async function skipMessMealInApi(payload: {
+  student_id: string;
+  meal_day: string;
+  meal_type: string;
+  credit_amount: number;
+  waste_saved_kg: number;
+}): Promise<MessPassSummaryResponse> {
+  const res = await fetch(`${API_BASE}/api/mess-pass/skip`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error || 'Failed to skip mess meal');
+  }
+  return (await res.json()) as MessPassSummaryResponse;
+}
+
+export async function undoMessMealSkipInApi(payload: {
+  student_id: string;
+  meal_day: string;
+  meal_type: string;
+}): Promise<MessPassSummaryResponse> {
+  const res = await fetch(`${API_BASE}/api/mess-pass/skip`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err?.error || 'Failed to undo mess skip');
+  }
+  return (await res.json()) as MessPassSummaryResponse;
+}

@@ -273,5 +273,110 @@ app.get('/api/mcp/menu', async (req, res) => {
   });
 });
 
+// --- SWIGGY MESSPASS FLEX (SUPABASE mess_skips) ---
+async function getMessPassSummary(studentId) {
+  const sid = String(studentId || '').trim().toUpperCase();
+  const { data, error } = await supabase
+    .from('mess_skips')
+    .select('*')
+    .eq('student_id', sid)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  const skips = data || [];
+  const totalCredit = skips.reduce((sum, r) => sum + Number(r.credit_amount || 0), 0);
+  const totalWasteKg = Number(
+    skips.reduce((sum, r) => sum + Number(r.waste_saved_kg || 0), 0).toFixed(2)
+  );
+  return { skips, totalCredit, totalWasteKg };
+}
+
+app.get('/api/mess-pass/:studentId', async (req, res) => {
+  try {
+    const summary = await getMessPassSummary(req.params.studentId);
+    res.json(summary);
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to fetch mess skips' });
+  }
+});
+
+app.post('/api/mess-pass/skip', async (req, res) => {
+  const { student_id, meal_day, meal_type, credit_amount, waste_saved_kg } = req.body || {};
+  const sid = String(student_id || '').trim().toUpperCase();
+  const day = String(meal_day || '').trim();
+  const meal = String(meal_type || '').trim();
+
+  if (!sid || !day || !meal) {
+    return res.status(400).json({ error: 'student_id, meal_day, and meal_type are required' });
+  }
+
+  try {
+    const { data: existing } = await supabase
+      .from('mess_skips')
+      .select('*')
+      .eq('student_id', sid)
+      .eq('meal_day', day)
+      .eq('meal_type', meal)
+      .maybeSingle();
+
+    if (existing) {
+      const summary = await getMessPassSummary(sid);
+      return res.status(200).json({ alreadySkipped: true, skip: existing, ...summary });
+    }
+
+    const { data: inserted, error: insertErr } = await supabase
+      .from('mess_skips')
+      .insert([
+        {
+          student_id: sid,
+          meal_day: day,
+          meal_type: meal,
+          credit_amount: Number(credit_amount ?? 50),
+          waste_saved_kg: Number(waste_saved_kg ?? 0.45),
+        },
+      ])
+      .select()
+      .single();
+
+    if (insertErr) {
+      if (insertErr.code === '23505') {
+        const summary = await getMessPassSummary(sid);
+        return res.status(200).json({ alreadySkipped: true, ...summary });
+      }
+      return res.status(400).json({ error: insertErr.message });
+    }
+
+    const summary = await getMessPassSummary(sid);
+    res.status(201).json({ skip: inserted, ...summary });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to skip mess meal' });
+  }
+});
+
+app.delete('/api/mess-pass/skip', async (req, res) => {
+  const source = req.body && Object.keys(req.body).length > 0 ? req.body : req.query;
+  const sid = String(source?.student_id || '').trim().toUpperCase();
+  const day = String(source?.meal_day || '').trim();
+  const meal = String(source?.meal_type || '').trim();
+
+  if (!sid || !day || !meal) {
+    return res.status(400).json({ error: 'student_id, meal_day, and meal_type are required' });
+  }
+
+  try {
+    const { error } = await supabase
+      .from('mess_skips')
+      .delete()
+      .eq('student_id', sid)
+      .eq('meal_day', day)
+      .eq('meal_type', meal);
+
+    if (error) return res.status(400).json({ error: error.message });
+    const summary = await getMessPassSummary(sid);
+    res.json(summary);
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Failed to undo mess skip' });
+  }
+});
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log('Server running on http://localhost:' + PORT));
